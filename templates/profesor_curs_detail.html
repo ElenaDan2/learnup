@@ -1,0 +1,1239 @@
+{% extends "base.html" %}
+{% block title %}{{ curs.titlu }} — Profesor — LearnUp
+<!-- Modal creare assignment din pagina cursului -->
+<div id="modal-assignment-curs"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="modal-assignment-curs-titlu"
+     style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:24px; width:460px; max-width:90vw; border:1px solid var(--border); box-shadow:0 16px 40px rgba(0,0,0,.15);">
+    <h3 id="modal-assignment-curs-titlu" style="margin:0 0 4px; font-size:1rem;">Assignment nou</h3>
+    <p style="font-size:0.78rem; color:var(--muted); margin:0 0 16px;">{{ curs.titlu }}</p>
+
+    <form id="form-assignment-curs" method="post" action="{% url 'assignment_creeaza' curs.id %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'profesor_curs_detail' curs.id %}#assignments">
+
+      <input type="text" name="titlu" placeholder="Titlu assignment *" required
+             style="width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; margin-bottom:10px;">
+
+      <textarea name="descriere" placeholder="Descriere / cerințe..." rows="3"
+                style="width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; resize:vertical; margin-bottom:10px;"></textarea>
+
+      <div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:160px;">
+          <label style="font-size:0.75rem; color:var(--muted); display:block; margin-bottom:4px;">Deadline (opțional)</label>
+          <input type="datetime-local" name="deadline"
+                 style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem;">
+        </div>
+        <div style="flex:1; min-width:160px;">
+          <label style="font-size:0.75rem; color:var(--muted); display:block; margin-bottom:4px;">Fișier cerință (opțional)</label>
+          <input type="file" name="fisier" accept=".pdf,.doc,.docx,.zip,.rar,.png,.jpg,.jpeg" style="width:100%; font-size:0.82rem; padding:6px 0; color:var(--text);">
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" onclick="inchideModalAssignmentCurs()" class="btn" style="padding:8px 18px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Publică</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function deschideModalAssignmentCurs() {
+  const modal = document.getElementById('modal-assignment-curs');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  const input = modal.querySelector('input[name="titlu"]');
+  if (input) setTimeout(() => input.focus(), 50);
+}
+function inchideModalAssignmentCurs() {
+  const modal = document.getElementById('modal-assignment-curs');
+  if (modal) modal.style.display = 'none';
+}
+document.addEventListener('DOMContentLoaded', function () {
+  const modal = document.getElementById('modal-assignment-curs');
+  if (modal) {
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) inchideModalAssignmentCurs();
+    });
+  }
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') inchideModalAssignmentCurs();
+});
+</script>
+
+{% endblock %}
+
+{% block content %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+  if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+</script>
+
+<div style="margin-bottom:20px;">
+  <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+    <a href="{% url 'profesor_dashboard' %}" style="color:var(--muted); text-decoration:none; font-size:0.875rem;">← Dashboard</a>
+  </div>
+  <h1 style="font-size:1.5rem; font-weight:700; margin:0 0 4px;">{{ curs.titlu }}</h1>
+  <p style="color:var(--muted); font-size:0.875rem; margin:0;">{{ curs.cod_curs }} · Anul {{ curs.an_studiu }} · Sem. {{ curs.semestru }} · {{ curs.credite }} credite</p>
+</div>
+
+<!-- KPI-uri -->
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:24px;">
+  <div class="card" style="text-align:center; padding:16px;">
+    <div style="font-size:1.8rem; font-weight:700; color:var(--text);">{{ nr_studenti }}</div>
+    <div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Studenți înrolați</div>
+  </div>
+  <div class="card" style="text-align:center; padding:16px;">
+    <div style="font-size:1.8rem; font-weight:700; color:var(--text);">{{ progres_mediu }}%</div>
+    <div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Progres mediu</div>
+  </div>
+  <div class="card" style="text-align:center; padding:16px;">
+    <div style="font-size:1.8rem; font-weight:700; color:{% if intrebari_noi > 0 %}#dc2626{% else %}var(--text){% endif %};">{{ intrebari_noi }}</div>
+    <div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Întrebări noi</div>
+  </div>
+  <div class="card" style="text-align:center; padding:16px;">
+    <div style="font-size:1.8rem; font-weight:700; color:var(--text);">{{ predari_de_revizuit }}</div>
+    <div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Predări primite</div>
+  </div>
+</div>
+
+<!-- Tab-uri -->
+<div style="display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:24px; overflow-x:auto;" role="tablist">
+
+  <button class="prof-tab activ" onclick="switchTab('lectii')" role="tab" aria-selected="true" aria-controls="tab-lectii" id="tbtn-lectii">Lecții & materiale</button>
+  <button class="prof-tab" onclick="switchTab('studenti')" role="tab" aria-selected="false" aria-controls="tab-studenti" id="tbtn-studenti">Studenți</button>
+  <button class="prof-tab" onclick="switchTab('assignments')" role="tab" aria-selected="false" aria-controls="tab-assignments" id="tbtn-assignments">Assignments & Teste</button>
+  <button class="prof-tab" onclick="switchTab('intrebari')" role="tab" aria-selected="false" aria-controls="tab-intrebari" id="tbtn-intrebari">
+    Întrebări {% if intrebari_noi > 0 %}<span style="background:#dc2626; color:#fff; border-radius:999px; font-size:0.7rem; padding:1px 7px; margin-left:4px;">{{ intrebari_noi }}</span>{% endif %}
+  </button>
+  <button class="prof-tab" onclick="switchTab('activitate')" role="tab" aria-selected="false" aria-controls="tab-activitate" id="tbtn-activitate">Activitate recentă</button>
+  <button class="prof-tab" onclick="switchTab('anunturi')" role="tab" aria-selected="false" aria-controls="tab-anunturi" id="tbtn-anunturi">Anunțuri</button>
+<button class="prof-tab" onclick="switchTab('forum')" role="tab" aria-selected="false" aria-controls="tab-forum" id="tbtn-forum">Forum</button>
+</div>
+
+<!-- TAB: Lecții -->
+<div id="tab-lectii" role="tabpanel" aria-labelledby="tbtn-lectii">
+  {% for item in progres_per_lectie %}
+  <div class="card" style="margin-bottom:12px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; cursor:pointer;"
+         onclick="toggleLectieProf('lbody-{{ item.lectie.id }}', this)">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span id="lchev-{{ item.lectie.id }}" style="font-size:0.8rem; transition:transform .2s; display:inline-block; transform:rotate(-90deg);">▼</span>
+        <h3 style="margin:0; font-size:1rem; font-weight:700;">{{ item.lectie.titlu }}</h3>
+        <span style="font-size:0.72rem; color:var(--muted); background:var(--bg); border:1px solid var(--border); border-radius:999px; padding:1px 8px;">{{ item.lectie.materiale.count }} materiale</span>
+      </div>
+      <a href="{% url 'upload_material' curs.id item.lectie.id %}" class="btn" style="font-size:0.8rem; padding:6px 14px;" onclick="event.stopPropagation()">+ Material</a>
+    </div>
+    <div id="lbody-{{ item.lectie.id }}" style="margin-top:8px; max-height:0; overflow:hidden; transition:max-height .3s ease;">
+    {% for material in item.lectie.materiale.all %}
+    <div style="padding:8px 0; border-bottom:1px solid var(--border);">
+      <div style="display:flex; align-items:center; gap:10px;" id="mat-header-prof-{{ material.id }}">
+        <div style="width:32px; height:32px; border-radius:8px; background:rgba(245,158,11,0.1); display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0;" aria-hidden="true">
+          {% if material.tip_fisier == "pdf" %}📄{% elif material.tip_fisier == "docx" %}📝{% elif material.tip_fisier == "xlsx" %}📊{% elif material.tip_fisier == "pptx" %}📋{% elif material.tip_fisier == "video" %}🎬{% elif material.tip_fisier == "youtube" %}▶{% else %}📎{% endif %} 
+       </div>
+        <div style="flex:1;">
+          <p style="font-size:0.875rem; font-weight:600; margin:0;">{{ material.titlu }}</p>
+          <p style="font-size:0.75rem; color:var(--muted); margin:0;">{{ material.get_tip_fisier_display }}{% if material.marime %} · {{ material.marime|filesizeformat }}{% endif %}{% if material.este_accesibilizat %} · <span style="color:#166534; font-weight:600;">♿ Accesibil</span>{% endif %}</p>
+        </div>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          {% if material.tip_fisier == "pdf" or material.tip_fisier == "docx" or material.tip_fisier == "video" or material.tip_fisier == "xlsx" or material.tip_fisier == "pptx" %}
+          <button onclick="toggleViewerProf('{{ material.id }}')" class="btn" style="font-size:0.75rem; padding:4px 10px;" id="btn-prof-{{ material.id }}" aria-expanded="false">👁 Vezi</button>
+          {% endif %}
+          {% if material.tip_fisier == "youtube" %}
+          <a href="{{ material.url_youtube }}" target="_blank" class="btn" style="font-size:0.75rem; padding:4px 10px;">▶ YouTube</a>
+          {% elif material.fisier %}
+          <a href="{{ material.fisier.url }}" download class="btn" style="font-size:0.75rem; padding:4px 10px;" aria-label="Descarcă {{ material.titlu }}">↓</a>
+          {% endif %}
+          <button onclick="stergeMaterial('{{ material.id }}')" class="btn" style="font-size:0.75rem; padding:4px 10px; color:#b91c1c;" aria-label="Șterge {{ material.titlu }}">🗑</button>
+        </div>
+      </div>
+      {% if material.tip_fisier == "pdf" or material.tip_fisier == "docx" %}
+      <div id="viewer-prof-{{ material.id }}" style="display:none; margin-top:8px; border:1px solid var(--border); border-radius:10px; overflow:hidden;" data-url="{{ material.fisier.url }}" data-type="{{ material.tip_fisier }}">
+        <div style="background:var(--bg); padding:8px 12px; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border);">
+          {% if material.tip_fisier == "pdf" %}
+          <button onclick="profPage('{{ material.id }}',-1)" style="background:none;border:1px solid var(--border);border-radius:4px;padding:2px 8px;cursor:pointer;color:var(--text);">‹</button>
+          <span id="prof-page-{{ material.id }}" style="font-size:0.78rem;color:var(--muted);">1 / ?</span>
+          <button onclick="profPage('{{ material.id }}',1)" style="background:none;border:1px solid var(--border);border-radius:4px;padding:2px 8px;cursor:pointer;color:var(--text);">›</button>
+          <div style="width:1px;height:16px;background:var(--border);"></div>
+          {% endif %}
+          <button onclick="profZoom('{{ material.id }}',-0.25)" style="background:none;border:1px solid var(--border);border-radius:4px;padding:2px 8px;cursor:pointer;color:var(--text);">−</button>
+          <span id="prof-zoom-{{ material.id }}" style="font-size:0.78rem;color:var(--muted);min-width:36px;text-align:center;">100%</span>
+          <button onclick="profZoom('{{ material.id }}',0.25)" style="background:none;border:1px solid var(--border);border-radius:4px;padding:2px 8px;cursor:pointer;color:var(--text);">+</button>
+        </div>
+        {% if material.tip_fisier == "pdf" %}
+        <div style="overflow:auto;max-height:600px;background:#525659;display:flex;justify-content:center;padding:16px;" id="prof-canvas-wrap-{{ material.id }}">
+          <div style="display:inline-block;position:relative;">
+            <canvas id="prof-canvas-{{ material.id }}"></canvas>
+            <div id="prof-text-{{ material.id }}" class="pdf-text-layer"></div>
+          </div>
+        </div>
+        {% elif material.tip_fisier == "docx" %}
+        <div id="prof-docx-{{ material.id }}" style="padding:24px;max-height:600px;overflow:auto;font-size:0.9rem;line-height:1.7;color:var(--text);">
+          <p style="color:var(--muted);">Se încarcă...</p>
+        </div>
+        {% endif %}
+      </div>
+      {% elif material.tip_fisier == "video" %}
+      <div id="viewer-prof-{{ material.id }}" style="display:none; margin-top:8px; border-radius:10px; overflow:hidden; background:#000;">
+        <video id="video-prof-{{ material.id }}" style="width:100%;display:block;aspect-ratio:16/9;background:#000;" preload="metadata" aria-label="{{ material.titlu }}">
+          <source src="{{ material.fisier.url }}" type="video/mp4">
+        </video>
+        <div style="background:#111;padding:8px 12px;display:flex;align-items:center;gap:10px;">
+          <button onclick="profVideoPlay('{{ material.id }}')" id="prof-vbtn-{{ material.id }}" style="background:none;border:none;color:#fff;cursor:pointer;font-size:1rem;">▶</button>
+          <div style="flex:1;height:4px;background:#444;border-radius:2px;cursor:pointer;" onclick="profVideoSeek(event,'{{ material.id }}')">
+            <div id="prof-vprog-{{ material.id }}" style="height:4px;background:#f59e0b;border-radius:2px;width:0%;pointer-events:none;"></div>
+          </div>
+          <span id="prof-vtime-{{ material.id }}" style="color:#aaa;font-size:0.72rem;white-space:nowrap;">0:00 / 0:00</span>
+          <button onclick="profVideoFs('{{ material.id }}')" style="background:none;border:1px solid #555;border-radius:4px;color:#fff;cursor:pointer;font-size:0.72rem;padding:2px 8px;">⛶</button>
+        </div>
+      </div>
+      {% elif material.tip_fisier == "xlsx" %}
+      <div id="viewer-prof-{{ material.id }}" style="display:none; margin-top:8px; border:1px solid var(--border); border-radius:10px; overflow:hidden;" data-url="{{ material.fisier.url }}" data-type="xlsx">
+        <div id="prof-xlsx-{{ material.id }}" style="padding:16px;max-height:600px;overflow:auto;font-size:0.85rem;color:var(--text);">
+          <p style="color:var(--muted);">Se încarcă...</p>
+        </div>
+      </div>
+      {% elif material.tip_fisier == "pptx" %}
+      <div id="viewer-prof-{{ material.id }}" style="display:none; margin-top:8px; border:1px solid var(--border); border-radius:10px; overflow:hidden;" data-url="{{ material.fisier.url }}" data-type="pptx">
+        <script type="application/json" id="prof-pptx-raw-{{ material.id }}">"{{ material.transcriere_text|default_if_none:''|escapejs }}"</script>
+        <div style="background:var(--bg); padding:8px 12px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border);">
+          <button onclick="profPptxNav('{{ material.id }}',-1)" id="prof-pptx-prev-{{ material.id }}" style="background:none;border:1px solid var(--border);border-radius:4px;padding:2px 10px;cursor:pointer;color:var(--text);">‹ Anterior</button>
+          <span id="prof-pptx-counter-{{ material.id }}" style="font-size:0.78rem;color:var(--muted);">Slide 0 / 0</span>
+          <button onclick="profPptxNav('{{ material.id }}',1)" id="prof-pptx-next-{{ material.id }}" style="background:none;border:1px solid var(--border);border-radius:4px;padding:2px 10px;cursor:pointer;color:var(--text);">Următor ›</button>
+        </div>
+        <div id="prof-pptx-card-{{ material.id }}" style="padding:24px;max-height:600px;overflow:auto;font-size:0.9rem;line-height:1.6;color:var(--text);">
+          <p style="color:var(--muted);">Se încarcă...</p>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+    {% empty %}
+    <p style="font-size:0.85rem; color:var(--muted); font-style:italic; padding:8px 0;">Niciun material adăugat.</p>
+    {% endfor %}
+    </div>
+    <div style="margin-top:12px;">
+      <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--muted); margin-bottom:4px;">
+        <span>Progres studenți</span>
+        <span>{{ item.completate }} / {{ item.total }} ({{ item.procent }}%)</span>
+      </div>
+      <div style="background:var(--border); border-radius:999px; height:6px;" role="progressbar" aria-valuenow="{{ item.procent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres lecție {{ item.lectie.titlu }}">
+        <div style="height:6px; border-radius:999px; width:{{ item.procent }}%; background:#f59e0b; transition:width .4s;"></div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- TAB: Studenți -->
+<div id="tab-studenti" role="tabpanel" aria-labelledby="tbtn-studenti" style="display:none;">
+  {% if studenti_curs %}
+<div style="margin-bottom:12px; display:flex; gap:10px; align-items:center;">
+    <input type="text" id="search-studenti" placeholder="Caută student după nume, email sau grupă..."
+           oninput="filtreazaStudenti(this.value)"
+           style="flex:1; padding:9px 14px; border:1px solid var(--border); border-radius:10px; font-size:0.875rem; background:var(--bg); color:var(--text); font-family:inherit;">
+    <span id="studenti-count" style="font-size:0.8rem; color:var(--muted); white-space:nowrap;"></span>
+  </div>
+  <div class="card" style="padding:0; overflow:hidden;">
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr style="background:var(--bg); border-bottom:1px solid var(--border);">
+          <th style="text-align:left; padding:12px 16px; font-size:0.78rem; color:var(--muted); font-weight:600;">Student</th>
+          <th style="text-align:left; padding:12px 16px; font-size:0.78rem; color:var(--muted); font-weight:600;">Grupă</th>
+          <th style="text-align:left; padding:12px 16px; font-size:0.78rem; color:var(--muted); font-weight:600;">Accesibilitate</th>
+          <th style="padding:12px 16px; text-align:left; font-size:0.78rem; color:var(--muted); font-weight:600;">Acțiuni</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for student in studenti_curs %}
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:12px 16px;">
+                 <div style="font-size:0.875rem; font-weight:600; cursor:pointer; color:var(--primary);"
+                 data-nume="{{ student.get_full_name }}"
+                 data-email="{{ student.email }}"
+                 data-grupa="{{ student.grupa }}"
+                 data-telefon="{{ student.telefon }}"
+                 data-nastere="{{ student.data_nasterii }}"
+                 data-an="{{ student.an_inmatriculare }}"
+                 data-finantare="{{ student.forma_finantare }}"
+                 onclick="deschideProfilStudentEl(this)">
+              {{ student.get_full_name }}
+            </div>
+            <div style="font-size:0.75rem; color:var(--muted);">{{ student.email }}</div>
+          </td>
+          <td style="padding:12px 16px; font-size:0.875rem; color:var(--muted);">{{ student.grupa }}</td>
+          <td style="padding:12px 16px;">
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              {% if student.profil_accesibilitate %}
+                {% for profil in student.profil_accesibilitate %}
+                <span style="background:rgba(245,158,11,0.12); color:#854F0B; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:0.04em;">{{ profil }}</span>
+                {% endfor %}
+              {% else %}
+                <span style="color:var(--muted); font-size:0.78rem;">—</span>
+              {% endif %}
+            </div>
+          </td>
+        <td style="padding:12px 16px;">
+            <div style="display:flex; gap:6px;">
+              <a href="{% url 'conversatie' student.id %}" class="btn" style="font-size:0.72rem; padding:3px 10px;" aria-label="Trimite mesaj lui {{ student.get_full_name }}">✉ Mesaj</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card" style="text-align:center; padding:32px; color:var(--muted);">Niciun student înrolat în acest curs.</div>
+   {% endif %}
+  <script>
+function filtreazaStudenti(q) {
+  q = q.toLowerCase();
+  const rows = document.querySelectorAll('#tab-studenti table tbody tr');
+  let vizibili = 0;
+  rows.forEach(row => {
+    const match = !q || row.textContent.toLowerCase().includes(q);
+    row.style.display = match ? '' : 'none';
+    if (match) vizibili++;
+  });
+  const count = document.getElementById('studenti-count');
+  if (count) count.textContent = q ? vizibili + ' rezultate' : '';
+}
+
+function toggleLectieProf(id) {
+  const body = document.getElementById(id);
+  const lectieId = id.replace('lbody-', '');
+  const chev = document.getElementById('lchev-' + lectieId);
+  if (!body) return;
+  const isOpen = body.style.maxHeight !== '0px' && body.style.maxHeight !== '';
+  if (isOpen) {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    requestAnimationFrame(() => { body.style.maxHeight = '0'; });
+    if (chev) chev.style.transform = 'rotate(-90deg)';
+  } else {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    body.addEventListener('transitionend', () => { body.style.maxHeight = 'none'; }, { once: true });
+    if (chev) chev.style.transform = 'rotate(0deg)';
+  }
+}
+
+</script>
+
+</div>
+
+<!-- TAB: Assignments & Teste -->
+<div id="tab-assignments" role="tabpanel" aria-labelledby="tbtn-assignments" style="display:none;">
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:12px; flex-wrap:wrap;">
+    <div>
+      <h3 style="font-size:0.95rem; font-weight:700; margin:0;">Assignments</h3>
+    </div>
+    <button type="button"
+            onclick="deschideModalAssignmentCurs()"
+            class="btn btn-primary"
+            style="font-size:0.8rem; padding:6px 14px;">
+      + Assignment nou
+    </button>
+  </div>
+
+  {% for assignment in assignments %}
+  <div class="card" style="margin-bottom:12px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:260px;">
+        <p style="font-size:0.9rem; font-weight:700; margin:0 0 4px;">{{ assignment.titlu }}</p>
+        <p style="font-size:0.78rem; color:var(--muted); margin:0;">
+          {% if assignment.deadline %}Deadline: {{ assignment.deadline|date:"d M Y" }} · {% endif %}
+          {{ assignment.nr_predari|default:assignment.submisii.count }} predări primite
+          {% if assignment.nr_de_evaluat %} · {{ assignment.nr_de_evaluat }} de evaluat{% endif %}
+        </p>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        {% if assignment.fisier %}
+        <a href="{{ assignment.fisier.url }}" download class="btn" style="font-size:0.8rem; padding:6px 14px;">↓ Descarcă cerința</a>
+        {% endif %}
+        <a href="{% url 'profesor_assignment_detail' assignment.id %}"
+           class="btn btn-primary"
+           style="font-size:0.8rem; padding:7px 16px;">
+          Vezi predări →
+        </a>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="card" style="text-align:center; padding:24px; color:var(--muted);">Niciun assignment adăugat.</div>
+  {% endfor %}
+
+  <div style="display:flex; align-items:center; justify-content:space-between; margin:22px 0 12px;">
+    <div>
+      <h3 style="font-size:0.95rem; font-weight:700; margin:0;">Teste</h3>
+      
+    </div>
+    <a href="{% url 'creeaza_test' curs.id %}" class="btn btn-primary" style="font-size:0.8rem; padding:6px 14px;">+ Test nou</a>
+  </div>
+
+  {% for test in teste %}
+  <div class="card" style="margin-bottom:12px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:260px;">
+        <p style="font-weight:700; margin:0 0 6px; font-size:0.9rem;">{{ test.titlu }}</p>
+        <p style="font-size:0.75rem; color:var(--muted); margin:0;">
+          {{ test.intrebari.count }} întrebări
+          {% if test.deadline %} · Deadline: {{ test.deadline|date:"d M Y, H:i" }}{% endif %}
+          · {{ test.nr_raspunsuri|default:test.rezultate.count }} răspunsuri primite
+          {% if test.nr_de_notat %} · {{ test.nr_de_notat }} de notat{% endif %}
+        </p>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-shrink:0; flex-wrap:wrap;">
+        <a href="{% url 'profesor_test_detail' test.id %}"
+           class="btn btn-primary"
+           style="font-size:0.78rem; padding:6px 14px;">
+          Vezi rezultate →
+        </a>
+
+        <button onclick="stergeTest({{ test.id }})"
+                class="btn"
+                style="font-size:0.78rem; padding:4px 10px; color:#dc2626; border-color:#dc2626;">
+          Șterge
+        </button>
+
+        <a href="{% url 'modifica_test' test.id %}"
+           class="btn"
+           style="font-size:0.78rem; padding:4px 10px;">
+          Modifică
+        </a>
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="card" style="text-align:center; padding:24px; color:var(--muted);">Niciun test adăugat.</div>
+  {% endfor %}
+</div>
+
+<!-- TAB: Întrebări -->
+<div id="tab-intrebari" role="tabpanel" aria-labelledby="tbtn-intrebari" style="display:none;">
+  {% for intrebare in intrebari %}
+  <div class="card" style="margin-bottom:12px;">
+    <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;">
+      <div style="width:32px; height:32px; border-radius:50%; background:#FAEEDA; display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; color:#854F0B; flex-shrink:0;">
+        {{ intrebare.student.first_name|first }}{{ intrebare.student.last_name|first }}
+      </div>
+      <div style="flex:1;">
+        <p style="font-size:0.875rem; font-weight:600; margin:0 0 2px;">{{ intrebare.text }}</p>
+        <p style="font-size:0.72rem; color:var(--muted); margin:0;">
+          {{ intrebare.student.get_full_name }} · 
+    <a href="{% url 'profesor_curs_detail' curs.id %}{% if intrebare.material %}#material-{{ intrebare.lectie.id }}-{{ intrebare.material.id }}{% else %}#lectie-{{ intrebare.lectie.id }}{% endif %}" target="_blank"
+   style="color:var(--primary); text-decoration:none; font-weight:500;">
+  {{ intrebare.lectie.titlu }}{% if intrebare.material %} · {{ intrebare.material.titlu }}{% endif %}
+  </a> · {{ intrebare.creat_la|date:"d M Y, H:i" }}
+        </p>
+      </div>
+      {% if intrebare.rezolvata %}
+      <span style="background:#EAF3DE; color:#166534; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:600; flex-shrink:0;">✓ Rezolvată</span>
+      {% else %}
+      <span style="background:#FCEBEB; color:#dc2626; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:600; flex-shrink:0;">Nouă</span>
+      {% endif %}
+    </div>
+    {% for raspuns in intrebare.raspunsuri.all %}
+    <div style="margin-left:42px; padding:10px 14px; background:var(--bg); border-radius:10px; border-left:3px solid #f59e0b; margin-bottom:8px;">
+      <p style="font-size:0.78rem; font-weight:600; color:#854F0B; margin:0 0 4px;">Prof. {{ raspuns.profesor.get_full_name }}</p>
+      <p style="font-size:0.875rem; margin:0;">{{ raspuns.text }}</p>
+    </div>
+    {% endfor %}
+    {% if not intrebare.rezolvata %}
+<div style="margin-left:42px; margin-top:8px; display:flex; gap:8px;">
+  <textarea id="r-text-{{ intrebare.id }}" rows="2"
+    placeholder="Scrie răspunsul tău..."
+    aria-label="Răspuns pentru {{ intrebare.student.get_full_name }}"
+    style="flex:1; border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:0.875rem; font-family:inherit; color:var(--text); background:var(--card); resize:none;"></textarea>
+  <button onclick="raspundeLaCurs({{ intrebare.id }}, this)"
+    class="btn btn-primary" style="font-size:0.82rem; padding:0 16px; align-self:flex-end; height:36px;">
+    Trimite
+  </button>
+</div>
+<p id="r-err-{{ intrebare.id }}" style="display:none; color:#dc2626; font-size:0.78rem; margin:4px 0 0 42px;"></p>
+    {% endif %}
+  </div>
+  {% empty %}
+  <div class="card" style="text-align:center; padding:32px; color:var(--muted);">Nicio întrebare de la studenți.</div>
+  {% endfor %}
+</div>
+
+<!-- TAB: Activitate recentă -->
+<div id="tab-activitate" role="tabpanel" aria-labelledby="tbtn-activitate" style="display:none;">
+  <div class="card" style="padding:0; overflow:hidden;">
+    {% for activitate in activitate_recenta %}
+    <div style="display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid var(--border);">
+      <div style="width:32px; height:32px; border-radius:50%; background:#E6F1FB; display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; color:#185FA5; flex-shrink:0;">
+        {{ activitate.student.first_name|first }}{{ activitate.student.last_name|first }}
+      </div>
+      <div style="flex:1;">
+        <p style="font-size:0.875rem; font-weight:600; margin:0;">{{ activitate.student.get_full_name }}</p>
+        <p style="font-size:0.75rem; color:var(--muted); margin:0;">
+          {% if activitate.completat %}✓ A finalizat{% else %}A accesat{% endif %} · {{ activitate.lectie.titlu }}
+        </p>
+      </div>
+      <span style="font-size:0.72rem; color:var(--muted);">{{ activitate.ultima_accesare|timesince }} în urmă</span>
+    </div>
+    {% empty %}
+    <div style="text-align:center; padding:32px; color:var(--muted);">Nicio activitate înregistrată.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- TAB: Anunțuri -->
+<div id="tab-anunturi" role="tabpanel" aria-labelledby="tbtn-anunturi" style="display:none;">
+  <div style="margin-bottom:16px; display:flex; justify-content:flex-end;">
+    <button onclick="deschideModalAnunt('{{ curs.id }}', '{{ curs.titlu|escapejs }}')" class="btn btn-primary" style="font-size:0.85rem; padding:8px 18px;">+ Anunț nou</button>
+  </div>
+  {% for anunt in anunturi %}
+  <div class="card" style="margin-bottom:12px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px;">
+      <div>
+        <p style="font-size:0.9rem; font-weight:700; margin:0 0 4px;">{{ anunt.titlu }}</p>
+        <p style="font-size:0.85rem; color:var(--muted); margin:0 0 8px;">{{ anunt.creat_la|date:"d M Y, H:i" }} · <button onclick="deschideVazutModal('{{ anunt.id }}')" style="background:none; border:none; cursor:pointer; color:#f59e0b; font-weight:600; font-size:0.85rem; padding:0;">Văzut de {{ anunt.nr_vazut }} / {{ nr_studenti }} studenți</button></p>
+        <p style="font-size:0.875rem; margin:0; line-height:1.5;">{{ anunt.text }}</p>
+      </div>
+      <form method="post" action="{% url 'anunt_sterge' anunt.id %}">
+        {% csrf_token %}
+        <button type="submit" class="btn" style="font-size:0.75rem; padding:4px 10px; color:#dc2626;" onclick="return confirm('Ștergi anunțul?')">Șterge</button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <div class="card" style="text-align:center; padding:32px; color:var(--muted);">Niciun anunț publicat.</div>
+  {% endfor %}
+</div>
+
+<div id="tab-forum" role="tabpanel" aria-labelledby="tbtn-forum" style="display:none;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+    <h2 style="margin:0;font-size:1rem;font-weight:700;">Forum curs</h2>
+    <a href="{% url 'forum_curs' curs.id %}" class="btn btn-primary"
+       style="font-size:0.82rem;padding:7px 14px;display:inline-flex;align-items:center;gap:6px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+      Deschide forum
+    </a>
+  </div>
+
+  {% if topicuri_forum %}
+  <div style="display:flex;flex-direction:column;gap:8px;">
+    {% for topic in topicuri_forum %}
+    <a href="{% url 'forum_topic' curs.id topic.id %}"
+       style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;
+              background:var(--bg);border:1px solid var(--border);border-radius:10px;
+              text-decoration:none;transition:border-color .2s;"
+       onmouseover="this.style.borderColor='var(--primary)'"
+       onmouseout="this.style.borderColor='var(--border)'"
+       aria-label="{{ topic.titlu }}{% if topic.rezolvat %}, rezolvat{% endif %}, {{ topic.nr_raspunsuri }} răspunsuri">
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+          <span style="font-weight:600;font-size:0.875rem;color:var(--text);">{{ topic.titlu }}</span>
+          {% if topic.rezolvat %}
+          <span style="background:#F0FDF4;color:#166534;padding:1px 7px;border-radius:999px;font-size:0.7rem;font-weight:700;">Rezolvat</span>
+          {% endif %}
+          {% if not topic.rezolvat and topic.nr_raspunsuri == 0 %}
+          <span style="background:#FEF3C7;color:#92400E;padding:1px 7px;border-radius:999px;font-size:0.7rem;font-weight:700;">Fără răspuns</span>
+          {% endif %}
+        </div>
+        <div style="font-size:0.75rem;color:var(--muted);">
+          {{ topic.autor.last_name }} {{ topic.autor.first_name }}
+          &nbsp;·&nbsp; {{ topic.creata_la|date:"d.m.Y H:i" }}
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;flex-shrink:0;margin-left:16px;">
+        <span style="font-size:0.82rem;color:var(--muted);">{{ topic.nr_raspunsuri }} răspunsuri</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             style="color:var(--muted);" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% if topicuri_forum_total > 5 %}
+  <div style="text-align:center;margin-top:12px;">
+    <a href="{% url 'forum_curs' curs.id %}" style="font-size:0.82rem;color:var(--primary);font-weight:600;">
+      Vezi toate {{ topicuri_forum_total }} topicurile →
+    </a>
+  </div>
+  {% endif %}
+  {% else %}
+  <div style="padding:32px;text-align:center;color:var(--muted);">
+    <p style="margin:0;font-size:0.875rem;">Niciun topic pe forum încă.</p>
+  </div>
+  {% endif %}
+</div>
+
+
+<style>
+.prof-tab {
+  padding: 10px 18px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .15s;
+}
+.prof-tab:hover { color: var(--text); }
+.prof-tab.activ { color: #854F0B; border-bottom-color: #f59e0b; font-weight: 700; }
+
+
+.docx-viewer-prof {
+  font-family: 'Calibri', 'Georgia', serif;
+  font-size: 0.95rem;
+  line-height: 1.8;
+  color: var(--text);
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 32px 40px;
+}
+.docx-viewer-prof h1, .docx-viewer-prof h2, .docx-viewer-prof h3 {
+  font-weight: 700;
+  margin: 20px 0 8px;
+  line-height: 1.3;
+}
+.docx-viewer-prof p { margin: 0 0 10px; }
+.docx-viewer-prof b, .docx-viewer-prof strong { font-weight: 700; }
+.docx-viewer-prof table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+.docx-viewer-prof td, .docx-viewer-prof th { border: 1px solid var(--border); padding: 6px 10px; }
+
+</style>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('[role="tabpanel"]').forEach(p => p.style.display = 'none');
+  document.querySelectorAll('.prof-tab').forEach(b => {
+    b.classList.remove('activ');
+    b.setAttribute('aria-selected', 'false');
+  });
+  document.getElementById('tab-' + tab).style.display = 'block';
+  const btn = document.getElementById('tbtn-' + tab);
+  if (btn) { btn.classList.add('activ'); btn.setAttribute('aria-selected', 'true'); }
+}
+
+const PROF_VS = {};
+
+function toggleViewerProf(id) {
+  const viewer = document.getElementById('viewer-prof-' + id);
+  const btn = document.getElementById('btn-prof-' + id);
+  if (!viewer) return;
+  const opening = viewer.style.display === 'none';
+  viewer.style.display = opening ? 'block' : 'none';
+  if (btn) { btn.textContent = opening ? '✕ Închide' : '👁 Vezi'; btn.setAttribute('aria-expanded', opening ? 'true' : 'false'); }
+  if (!opening) return;
+  const url = viewer.dataset.url;
+  const type = viewer.dataset.type;
+  if (!PROF_VS[id]) {
+    if (type === 'pdf' && window.pdfjsLib) {
+      PROF_VS[id] = { scale: 1.4, page: 1, total: 1, pdf: null };
+      pdfjsLib.getDocument(url).promise.then(pdf => {
+        PROF_VS[id].pdf = pdf; PROF_VS[id].total = pdf.numPages;
+        profRenderPDF(id);
+      });
+    } else if (type === 'docx' && window.mammoth) {
+      PROF_VS[id] = { loaded: true };
+      fetch(url).then(r => r.arrayBuffer()).then(buf => mammoth.convertToHtml({ arrayBuffer: buf })).then(res => {
+        const el = document.getElementById('prof-docx-' + id);
+        if (el) { el.className = 'docx-viewer-prof'; el.innerHTML = res.value || '<p>Document gol.</p>'; }
+      });
+    } else if (type === 'xlsx' && window.XLSX) {
+      PROF_VS[id] = { loaded: true };
+      profLoadXLSX(id, url);
+    } else if (type === 'pptx') {
+      PROF_VS[id] = { pptxSlide: 0 };
+      profInitPPTX(id);
+    }
+  }
+}
+
+function profPptxDecodeRaw(id) {
+  const el = document.getElementById('prof-pptx-raw-' + id);
+  if (!el) return '';
+  const raw = (el.textContent || '').trim();
+  if (!raw) return '';
+  try { return JSON.parse(raw); }
+  catch (e) { return raw.replace(/^"|"$/g, ''); }
+}
+
+function profPptxParseSlides(text) {
+  text = String(text || '').replace(/\r/g, '').replace(/\u00a0/g, ' ').trim();
+  if (!text) return [];
+  let parts = text.split(/(?=^\s*Slide\s+\d+\s*$)/gmi).map(p => p.trim()).filter(Boolean);
+  if (!parts.length) parts = [text];
+  return parts.map((part, idx) => {
+    let lines = part.split('\n').map(l => l.trim()).filter(Boolean);
+    let label = 'Slide ' + (idx + 1);
+    if (lines.length && /^Slide\s+\d+$/i.test(lines[0])) {
+      label = lines.shift();
+    }
+    let title = lines.shift() || label;
+    let bullets = lines;
+    return { label, title, bullets };
+  });
+}
+
+function profInitPPTX(id) {
+  const s = PROF_VS[id] || (PROF_VS[id] = {});
+  const text = profPptxDecodeRaw(id);
+  s.pptxSlides = profPptxParseSlides(text);
+  s.pptxSlide = 0;
+  profRenderPPTXSlide(id);
+}
+
+function profRenderPPTXSlide(id) {
+  const s = PROF_VS[id];
+  const card = document.getElementById('prof-pptx-card-' + id);
+  const counter = document.getElementById('prof-pptx-counter-' + id);
+  const prev = document.getElementById('prof-pptx-prev-' + id);
+  const next = document.getElementById('prof-pptx-next-' + id);
+  if (!s || !card) return;
+  const slides = s.pptxSlides || [];
+  if (!slides.length) {
+    card.innerHTML = '<p style="color:var(--muted);">Prezentarea poate fi descărcată. Nu există transcriere pentru afișarea slide-urilor.</p>';
+    if (counter) counter.textContent = 'Slide 0 / 0';
+    if (prev) prev.disabled = true;
+    if (next) next.disabled = true;
+    return;
+  }
+  s.pptxSlide = Math.max(0, Math.min(s.pptxSlide, slides.length - 1));
+  const slide = slides[s.pptxSlide];
+  let html = '<div style="font-size:0.75rem;color:var(--muted);margin-bottom:6px;">' + profEscapeHtml(slide.label) + '</div>';
+  html += '<h2 style="margin:0 0 12px;">' + profEscapeHtml(slide.title) + '</h2>';
+  if (slide.bullets && slide.bullets.length) {
+    html += '<ul>' + slide.bullets.map(b => '<li>' + profEscapeHtml(b) + '</li>').join('') + '</ul>';
+  }
+  card.innerHTML = html;
+  if (counter) counter.textContent = 'Slide ' + (s.pptxSlide + 1) + ' / ' + slides.length;
+  if (prev) prev.disabled = s.pptxSlide <= 0;
+  if (next) next.disabled = s.pptxSlide >= slides.length - 1;
+}
+
+function profPptxNav(id, delta) {
+  const s = PROF_VS[id];
+  if (!s) return;
+  s.pptxSlide = Math.max(0, (s.pptxSlide || 0) + delta);
+  profRenderPPTXSlide(id);
+}
+
+function profEscapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function profLoadXLSX(id, url) {
+  const container = document.getElementById('prof-xlsx-' + id);
+  if (!container) return;
+  fetch(url)
+    .then(r => r.arrayBuffer())
+    .then(buf => {
+      const workbook = XLSX.read(buf, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      if (!rows.length) {
+        container.innerHTML = '<p style="color:var(--muted);">Fișierul Excel nu conține date.</p>';
+        return;
+      }
+      const maxRows = Math.min(rows.length, 80);
+      const maxCols = Math.min(Math.max(...rows.map(r => r.length)), 20);
+      let html = '<div style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;">Foaie: ' + profEscapeHtml(sheetName) + '</div>';
+      html += '<table style="border-collapse:collapse;width:100%;font-size:0.8rem;">';
+      for (let i = 0; i < maxRows; i++) {
+        html += '<tr>';
+        for (let j = 0; j < maxCols; j++) {
+          const val = rows[i]?.[j] ?? '';
+          if (i === 0) html += '<th style="border:1px solid var(--border);padding:6px 10px;background:var(--bg);text-align:left;">' + profEscapeHtml(String(val)) + '</th>';
+          else html += '<td style="border:1px solid var(--border);padding:6px 10px;">' + profEscapeHtml(String(val)) + '</td>';
+        }
+        html += '</tr>';
+      }
+      html += '</table>';
+      if (rows.length > maxRows) {
+        html += '<p style="font-size:0.75rem;color:var(--muted);margin-top:8px;">Sunt afișate primele ' + maxRows + ' rânduri din ' + rows.length + '.</p>';
+      }
+      container.innerHTML = html;
+    })
+    .catch(() => {
+      container.innerHTML = '<p style="color:#b91c1c;">Fișierul Excel nu a putut fi previzualizat. Poate fi descărcat din butonul de download.</p>';
+    });
+}
+
+function profRenderPDF(id) {
+  const s = PROF_VS[id]; if (!s || !s.pdf) return;
+  s.pdf.getPage(s.page).then(page => {
+    const vp = page.getViewport({ scale: s.scale });
+    const canvas = document.getElementById('prof-canvas-' + id);
+    const tl = document.getElementById('prof-text-' + id);
+    if (!canvas) return;
+    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+    canvas.style.width = vp.width + 'px'; canvas.style.height = vp.height + 'px';
+    if (tl) { tl.innerHTML = ''; tl.style.width = vp.width + 'px'; tl.style.height = vp.height + 'px'; }
+    page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise.then(() => {
+      const pi = document.getElementById('prof-page-' + id);
+      if (pi) pi.textContent = s.page + ' / ' + s.total;
+      const zi = document.getElementById('prof-zoom-' + id);
+      if (zi) zi.textContent = Math.round(s.scale / 1.4 * 100) + '%';
+    });
+  });
+}
+
+function profPage(id, delta) {
+  const s = PROF_VS[id]; if (!s || !s.pdf) return;
+  const np = s.page + delta;
+  if (np >= 1 && np <= s.total) { s.page = np; profRenderPDF(id); }
+}
+
+function profZoom(id, delta) {
+  const s = PROF_VS[id]; if (!s) return;
+  if (s.pdf) { s.scale = Math.max(0.5, Math.min(3, s.scale + delta * 1.4)); profRenderPDF(id); }
+  else {
+    if (!s.docxZoom) s.docxZoom = 1;
+    s.docxZoom = Math.max(0.5, Math.min(3, s.docxZoom + delta));
+    const el = document.getElementById('prof-docx-' + id);
+    if (el) el.style.fontSize = (s.docxZoom * 14) + 'px';
+    const zi = document.getElementById('prof-zoom-' + id);
+    if (zi) zi.textContent = Math.round(s.docxZoom * 100) + '%';
+  }
+}
+
+function profVideoPlay(id) {
+  const vid = document.getElementById('video-prof-' + id);
+  const btn = document.getElementById('prof-vbtn-' + id);
+  if (!vid) return;
+  if (!vid._init) {
+    vid._init = true;
+    vid.addEventListener('timeupdate', () => {
+      const pct = vid.duration ? (vid.currentTime / vid.duration * 100) : 0;
+      const bar = document.getElementById('prof-vprog-' + id);
+      if (bar) bar.style.width = pct + '%';
+      const t = document.getElementById('prof-vtime-' + id);
+      const fmt = s => Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+      if (t) t.textContent = fmt(vid.currentTime) + ' / ' + fmt(vid.duration||0);
+    });
+    vid.addEventListener('play', () => { if (btn) btn.textContent = '⏸'; });
+    vid.addEventListener('pause', () => { if (btn) btn.textContent = '▶'; });
+  }
+  vid.paused ? vid.play() : vid.pause();
+}
+
+function profVideoSeek(e, id) {
+  const vid = document.getElementById('video-prof-' + id);
+  if (!vid || !vid.duration) return;
+  const bar = e.currentTarget;
+  const pct = (e.clientX - bar.getBoundingClientRect().left) / bar.offsetWidth;
+  vid.currentTime = pct * vid.duration;
+}
+
+function profVideoFs(id) {
+  const vid = document.getElementById('video-prof-' + id);
+  if (!vid) return;
+  if (vid.requestFullscreen) vid.requestFullscreen();
+  else if (vid.webkitRequestFullscreen) vid.webkitRequestFullscreen();
+}
+
+window.addEventListener('load', function() {
+  const hash = window.location.hash;
+  if (hash === '#intrebari') {
+    switchTab('intrebari');
+  } else if (hash === '#assignments') {
+    switchTab('assignments');
+  } else if (hash.startsWith('#material-')) {
+    const parts = hash.replace('#material-', '').split('-');
+    const lectieId = parts[0];
+    const materialId = parts[1];
+    switchTab('lectii');
+    const body = document.getElementById('lbody-' + lectieId);
+    const chev = document.getElementById('lchev-' + lectieId);
+    if (body) { body.style.maxHeight = 'none'; if (chev) chev.style.transform = 'rotate(0deg)'; }
+    const viewer = document.getElementById('viewer-prof-' + materialId);
+    if (viewer && viewer.style.display === 'none') toggleViewerProf(materialId);
+    setTimeout(() => {
+      const header = document.getElementById('mat-header-prof-' + materialId);
+      if (header) header.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+  } else if (hash.startsWith('#lectie-')) {
+    const lectieId = hash.replace('#lectie-', '');
+    switchTab('lectii');
+    const body = document.getElementById('lbody-' + lectieId);
+    const chev = document.getElementById('lchev-' + lectieId);
+    if (body) { body.style.maxHeight = 'none'; if (chev) chev.style.transform = 'rotate(0deg)'; }
+    setTimeout(() => {
+      if (body) body.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+  }
+});
+
+function raspundeLaCurs(id, btn) {
+  const text = document.getElementById('r-text-' + id)?.value?.trim();
+  const errEl = document.getElementById('r-err-' + id);
+  if (!text) { if (errEl) { errEl.textContent = 'Scrie un răspuns.'; errEl.style.display = 'block'; } return; }
+  if (errEl) errEl.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Se trimite...';
+  fetch('/profesor/intrebare/' + id + '/raspunde/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({ text: text })
+  }).then(r => r.json()).then(data => {
+    if (data.ok) {
+      const wrap = btn.closest('div[style*="margin-left:42px"]');
+      if (wrap) {
+        wrap.innerHTML = '<p style="font-size:0.82rem; color:#16a34a; font-weight:600; margin:0;">✓ Răspuns trimis: <em>' + text + '</em></p>';
+      }
+      const card = btn.closest('[id^="intrebare-"]') || btn.closest('.card');
+      const badge = card?.querySelector('[data-badge-intrebare]');
+      if (badge) badge.remove();
+    } else {
+      btn.disabled = false; btn.textContent = 'Trimite';
+      if (errEl) { errEl.textContent = 'Eroare. Încearcă din nou.'; errEl.style.display = 'block'; }
+    }
+  }).catch(() => { btn.disabled = false; btn.textContent = 'Trimite'; });
+}
+
+function deschideProfilStudentEl(el) {
+  const d = el.dataset;
+  document.getElementById('modal-student-nume').textContent = d.nume || '—';
+  document.getElementById('ms-email').textContent = d.email || '—';
+  document.getElementById('ms-grupa').textContent = d.grupa || '—';
+  document.getElementById('ms-telefon').textContent = d.telefon || '—';
+  document.getElementById('ms-nastere').textContent = d.nastere || '—';
+  document.getElementById('ms-an').textContent = d.an || '—';
+  document.getElementById('ms-finantare').textContent = d.finantare === 'buget' ? 'Buget' : d.finantare === 'taxa' ? 'Taxă' : '—';
+  document.getElementById('ms-acc').innerHTML = '<span style="color:var(--muted);font-size:0.78rem;">—</span>';
+  document.getElementById('modal-profil-student').style.display = 'flex';
+}
+const modalProfilStudent = document.getElementById('modal-profil-student');
+if (modalProfilStudent) {
+  modalProfilStudent.addEventListener('click', function(e) {
+    if (e.target === this) this.style.display = 'none';
+  });
+}
+
+function toggleAssignment(bodyId, chevId) {
+  const body = document.getElementById(bodyId);
+  const chev = document.getElementById(chevId);
+  if (!body) return;
+  const isOpen = body.style.maxHeight !== '0px' && body.style.maxHeight !== '';
+  if (isOpen) {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    requestAnimationFrame(() => { body.style.maxHeight = '0'; });
+    if (chev) chev.style.transform = 'rotate(-90deg)';
+  } else {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    body.addEventListener('transitionend', () => { body.style.maxHeight = 'none'; }, { once: true });
+    if (chev) chev.style.transform = 'rotate(0deg)';
+  }
+}
+
+function salveazaEvaluare(id) {
+  const nota = document.getElementById('nota-' + id)?.value;
+  const feedback = document.getElementById('feedback-' + id)?.value || '';
+  const status = document.getElementById('eval-status-' + id);
+  fetch('/submisie/' + id + '/evalueaza/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({ nota: nota || null, feedback: feedback })
+  }).then(r => r.json()).then(d => {
+    if (d.ok) {
+      const container = document.getElementById('nota-' + id)?.closest('div');
+      if (container) {
+        const nota = document.getElementById('nota-' + id)?.value || '—';
+        const feedback = document.getElementById('feedback-' + id)?.value || '';
+        container.innerHTML = '<span style="font-size:0.78rem; color:#16a34a; font-weight:600;">✓ Evaluat — Notă: ' + nota + (feedback ? ' · ' + feedback : '') + '</span>';
+      }
+    }
+  });
+}
+
+</script>
+
+<div id="modal-profil-student" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:28px; width:400px; max-width:90vw; border:1px solid var(--border); box-shadow:0 16px 40px rgba(0,0,0,.15);">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;">
+      <h3 style="margin:0; font-size:1.1rem; font-weight:700;" id="modal-student-nume">—</h3>
+      <button onclick="document.getElementById('modal-profil-student').style.display='none'" style="background:none;border:none;cursor:pointer;font-size:1.2rem;color:var(--muted);">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; font-size:0.875rem;">
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+        <span style="color:var(--muted);">Email</span><span id="ms-email" style="font-weight:500;"></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+        <span style="color:var(--muted);">Grupă</span><span id="ms-grupa" style="font-weight:500;"></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+        <span style="color:var(--muted);">Telefon</span><span id="ms-telefon" style="font-weight:500;"></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+        <span style="color:var(--muted);">Dată naștere</span><span id="ms-nastere" style="font-weight:500;"></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+        <span style="color:var(--muted);">An înmatriculare</span><span id="ms-an" style="font-weight:500;"></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border);">
+        <span style="color:var(--muted);">Finanțare</span><span id="ms-finantare" style="font-weight:500;"></span>
+      </div>
+      <div style="padding:8px 0;">
+        <span style="color:var(--muted);">Accesibilitate</span>
+        <div id="ms-acc" style="margin-top:6px; display:flex; flex-wrap:wrap; gap:4px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function stergeTest(testId) {
+  if (!confirm('Ești sigur că vrei să ștergi acest test? Acțiunea este ireversibilă.')) return;
+  fetch('/test/' + testId + '/sterge/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+  }).then(r => r.json()).then(d => {
+    if (d.ok) window.location.reload();
+    else alert(d.error || 'Eroare la ștergere.');
+  });
+}
+
+function stergeMaterial(materialId) {
+  if (!confirm('Ești sigur că vrei să ștergi acest material? Fișierul și transcrierea asociată vor fi șterse definitiv.')) return;
+  fetch('/profesor/material/' + materialId + '/sterge/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+  }).then(r => r.json()).then(d => {
+    if (d.ok) window.location.reload();
+    else alert(d.error || 'Eroare la ștergere.');
+  });
+}
+
+</script>
+
+<script>
+function toggleRezultateTest(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = el.style.display === 'none' || el.style.display === '' ? 'block' : 'none';
+}
+
+function filtreazaRezultateTest(testId, status) {
+  const cards = document.querySelectorAll('.rezultat-test-' + testId);
+  cards.forEach(card => {
+    const cardStatus = card.dataset.status;
+    card.style.display = (status === 'toate' || cardStatus === status) ? 'block' : 'none';
+  });
+}
+
+function folosesteNotaSugerata(rezultatId, nota) {
+  const input = document.getElementById('nota-test-' + rezultatId);
+  if (input) input.value = nota;
+}
+
+function salveazaNotaTest(rezultatId) {
+  const nota = document.getElementById('nota-test-' + rezultatId)?.value;
+  const feedback = document.getElementById('feedback-test-' + rezultatId)?.value || '';
+  const status = document.getElementById('status-nota-test-' + rezultatId);
+
+  if (!nota) {
+    alert('Introdu nota înainte de salvare.');
+    return;
+  }
+
+  fetch('/test/rezultat/' + rezultatId + '/noteaza/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': '{{ csrf_token }}'
+    },
+    body: JSON.stringify({
+      nota: nota,
+      feedback: feedback
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.ok) {
+      if (status) {
+        status.style.display = 'inline';
+        status.textContent = '✓ Salvat';
+      }
+    } else {
+      alert(data.error || 'Nu s-a putut salva nota.');
+    }
+  })
+  .catch(() => {
+    alert('Eroare la salvarea notei.');
+  });
+}
+</script>
+
+<div id="modal-vazut" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:24px; width:420px; max-width:90vw; max-height:80vh; overflow-y:auto; border:1px solid var(--border); box-shadow:0 16px 40px rgba(0,0,0,.15);">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+      <h3 style="margin:0; font-size:1rem; font-weight:700;">Cine a văzut anunțul</h3>
+      <button onclick="document.getElementById('modal-vazut').style.display='none'" style="background:none; border:none; cursor:pointer; font-size:1.2rem; color:var(--muted);">✕</button>
+    </div>
+    <div id="modal-vazut-lista"></div>
+  </div>
+</div>
+
+{% for anunt in anunturi %}
+<script>
+window['ANUNT_{{ anunt.id }}'] = [
+  {% for s in anunt.studenti_vazut %}{nume:"{{ s.get_full_name }}", vazut:true},{% endfor %}
+  {% for s in anunt.studenti_nevazut %}{nume:"{{ s.get_full_name }}", vazut:false},{% endfor %}
+];
+</script>
+{% endfor %}
+
+<script>
+function deschideVazutModal(id) {
+  const lista = window['ANUNT_' + id] || [];
+  const cont = document.getElementById('modal-vazut-lista');
+  cont.innerHTML = lista.map(s =>
+    '<p style="font-size:0.85rem; margin:0 0 6px; color:' + (s.vazut ? '#f59e0b' : 'var(--muted)') + '; font-weight:' + (s.vazut ? '600' : '400') + ';">' +
+    (s.vazut ? '✓ ' : '○ ') + s.nume + '</p>'
+  ).join('');
+  document.getElementById('modal-vazut').style.display = 'flex';
+}
+document.getElementById('modal-vazut').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
+</script>
+
+<!-- Modal creare assignment din pagina cursului -->
+<div id="modal-assignment-curs"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="modal-assignment-curs-titlu"
+     style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:24px; width:460px; max-width:90vw; border:1px solid var(--border); box-shadow:0 16px 40px rgba(0,0,0,.15);">
+    <h3 id="modal-assignment-curs-titlu" style="margin:0 0 4px; font-size:1rem;">Assignment nou</h3>
+    <p style="font-size:0.78rem; color:var(--muted); margin:0 0 16px;">{{ curs.titlu }}</p>
+
+    <form id="form-assignment-curs" method="post" action="{% url 'assignment_creeaza' curs.id %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'profesor_curs_detail' curs.id %}#assignments">
+
+      <input type="text" name="titlu" placeholder="Titlu assignment *" required
+             style="width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; margin-bottom:10px;">
+
+      <textarea name="descriere" placeholder="Descriere / cerințe..." rows="3"
+                style="width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; resize:vertical; margin-bottom:10px;"></textarea>
+
+      <div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:160px;">
+          <label style="font-size:0.75rem; color:var(--muted); display:block; margin-bottom:4px;">Deadline (opțional)</label>
+          <input type="datetime-local" name="deadline"
+                 style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem;">
+        </div>
+        <div style="flex:1; min-width:160px;">
+          <label style="font-size:0.75rem; color:var(--muted); display:block; margin-bottom:4px;">Fișier cerință (opțional)</label>
+          <input type="file" name="fisier" accept=".pdf,.doc,.docx,.zip,.rar,.png,.jpg,.jpeg" style="width:100%; font-size:0.82rem; padding:6px 0; color:var(--text);">
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" onclick="inchideModalAssignmentCurs()" class="btn" style="padding:8px 18px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Publică</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function deschideModalAssignmentCurs() {
+  const modal = document.getElementById('modal-assignment-curs');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  const input = modal.querySelector('input[name="titlu"]');
+  if (input) setTimeout(() => input.focus(), 50);
+}
+function inchideModalAssignmentCurs() {
+  const modal = document.getElementById('modal-assignment-curs');
+  if (modal) modal.style.display = 'none';
+}
+document.addEventListener('DOMContentLoaded', function () {
+  const modal = document.getElementById('modal-assignment-curs');
+  if (modal) {
+    modal.addEventListener('click', function(e) {
+      if (e.target === modal) inchideModalAssignmentCurs();
+    });
+  }
+
+  const hash = window.location.hash.replace('#', '');
+  if (hash && document.getElementById('tab-' + hash)) {
+    switchTab(hash);
+  }
+});
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') inchideModalAssignmentCurs();
+});
+</script>
+
+<!-- Modal: Anunț nou -->
+<div id="modal-anunt-nou" role="dialog" aria-modal="true" aria-labelledby="modal-anunt-titlu"
+     style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.45); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:28px 24px; width:460px; max-width:92vw; border:1px solid var(--border); box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <h3 id="modal-anunt-titlu" style="margin:0 0 4px; font-size:1rem;">Anunț nou</h3>
+    <p id="modal-anunt-curs-titlu" style="margin:0 0 18px; font-size:0.82rem; color:var(--muted);"></p>
+    <form id="form-anunt-nou" method="post" action="">
+      {% csrf_token %}
+      <div style="margin-bottom:14px;">
+        <label for="anunt-titlu-input" style="display:block; font-size:0.82rem; font-weight:600; margin-bottom:6px;">Titlu</label>
+        <input type="text" id="anunt-titlu-input" name="titlu" required
+               style="width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; font-size:0.9rem; background:var(--bg); color:var(--text);">
+      </div>
+      <div style="margin-bottom:20px;">
+        <label for="anunt-text-input" style="display:block; font-size:0.82rem; font-weight:600; margin-bottom:6px;">Text</label>
+        <textarea id="anunt-text-input" name="text" rows="4" required
+                  style="width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; font-size:0.9rem; resize:vertical; background:var(--bg); color:var(--text);"></textarea>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" onclick="inchideModalAnunt()" class="btn" style="padding:8px 18px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Publică</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function deschideModalAnunt(cursId, cursTitlu) {
+  const modal = document.getElementById('modal-anunt-nou');
+  const form = document.getElementById('form-anunt-nou');
+  const titluEl = document.getElementById('anunt-titlu-input');
+  const textEl = document.getElementById('anunt-text-input');
+  const cursTitluEl = document.getElementById('modal-anunt-curs-titlu');
+  form.action = '/profesor/anunt/creeaza/' + cursId + '/';
+  if (cursTitluEl) cursTitluEl.textContent = cursTitlu;
+  if (titluEl) titluEl.value = '';
+  if (textEl) textEl.value = '';
+  modal.style.display = 'flex';
+  setTimeout(() => { if (titluEl) titluEl.focus(); }, 50);
+}
+
+function inchideModalAnunt() {
+  document.getElementById('modal-anunt-nou').style.display = 'none';
+}
+
+document.getElementById('modal-anunt-nou').addEventListener('click', function(e) {
+  if (e.target === this) inchideModalAnunt();
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') inchideModalAnunt();
+});
+</script>
+
+{% endblock %}
+

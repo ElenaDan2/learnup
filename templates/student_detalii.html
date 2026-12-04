@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% block title %}{{ student.first_name }} {{ student.last_name }} — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'admin_dashboard' %}" style="color:var(--muted);text-decoration:none;">Panou administrare</a></li>
+    <li aria-hidden="true">›</li>
+    <li><a href="{% url 'admin_studenti' %}" style="color:var(--muted);text-decoration:none;">Studenți</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--text);font-weight:600;">{{ student.last_name }} {{ student.first_name }}</li>
+  </ol>
+</nav>
+
+{% if messages %}
+  {% for message in messages %}
+  <div role="alert" style="padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:0.875rem;
+    {% if message.tags == 'error' %}background:#FEF2F2;border-left:3px solid #dc2626;color:#991B1B;
+    {% else %}background:#F0FDF4;border-left:3px solid #16a34a;color:#166534;{% endif %}">
+    {{ message }}
+  </div>
+  {% endfor %}
+{% endif %}
+
+<div style="display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start;">
+
+  <!-- Coloana stanga — date student -->
+  <div>
+    <!-- Header student -->
+    <div class="card" style="margin-bottom:20px;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:16px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:rgba(245,158,11,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <span style="font-size:1.4rem;font-weight:800;color:#d97706;">
+              {{ student.first_name|first }}{{ student.last_name|first }}
+            </span>
+          </div>
+          <div>
+            <h1 style="margin:0 0 4px;font-size:1.3rem;font-weight:700;">
+              {{ student.last_name }}{% if student.initiala_tatalui %} {{ student.initiala_tatalui }}.{% endif %} {{ student.first_name }}
+            </h1>
+            <p style="margin:0;font-size:0.875rem;color:var(--muted);">{{ student.email }}</p>
+          </div>
+        </div>
+        {% if student.activ %}
+          <span style="display:inline-flex;align-items:center;gap:6px;background:#F0FDF4;color:#166534;padding:6px 14px;border-radius:999px;font-size:0.82rem;font-weight:700;">
+            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#16a34a"/></svg>
+            Cont activ
+          </span>
+        {% else %}
+          <span style="display:inline-flex;align-items:center;gap:6px;background:#F8FAFC;color:var(--muted);padding:6px 14px;border-radius:999px;font-size:0.82rem;font-weight:700;border:1px solid var(--border);">
+            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#94a3b8"/></svg>
+            Cont inactiv
+          </span>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Date personale -->
+    <div class="card" style="margin-bottom:20px;">
+      <h2 style="margin:0 0 16px;font-size:1rem;font-weight:700;">Date personale</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        {% include "partials/_detaliu_row.html" with label="Prenume" value=student.first_name only %}
+        {% include "partials/_detaliu_row.html" with label="Nume" value=student.last_name only %}
+        {% if student.initiala_tatalui %}
+        {% include "partials/_detaliu_row.html" with label="Inițiala tatălui" value=student.initiala_tatalui only %}
+        {% endif %}
+        {% if student.data_nasterii %}
+        {% include "partials/_detaliu_row.html" with label="Data nașterii" value=student.data_nasterii|date:"d.m.Y" only %}
+        {% endif %}
+        {% if student.telefon %}
+        {% include "partials/_detaliu_row.html" with label="Telefon" value=student.telefon only %}
+        {% endif %}
+        {% if student.adresa %}
+        {% include "partials/_detaliu_row.html" with label="Adresă" value=student.adresa only %}
+        {% endif %}
+        {% if student.an_inmatriculare %}
+        {% include "partials/_detaliu_row.html" with label="An înmatriculare" value=student.an_inmatriculare only %}
+        {% endif %}
+        {% if student.forma_finantare %}
+        {% include "partials/_detaliu_row.html" with label="Forma finanțare" value=student.get_forma_finantare_display only %}
+        {% endif %}
+      </div>
+    </div>
+
+<!-- Profil accesibilitate -->
+    <div class="card" style="margin-bottom:20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <h2 style="margin:0;font-size:1rem;font-weight:700;">Profil accesibilitate</h2>
+        <button onclick="deschideModalProfilDetalii()" class="btn" style="font-size:0.8rem;padding:6px 14px;">Editează</button>
+      </div>
+      <p style="font-size:0.78rem;color:var(--muted);margin:0 0 12px;font-style:italic;">Setat pe baza documentelor oficiale ale studentului.</p>
+      {% if student.profil_accesibilitate %}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        {% for p in student.profil_accesibilitate %}
+        <span style="background:rgba(245,158,11,0.12);color:#92400e;border-radius:8px;padding:4px 12px;font-size:0.8rem;font-weight:600;">{% if p == "adhd" %}ADHD / Dificultăți de atenție{% elif p == "dislexie" %}Dislexie{% elif p == "deficiente_vizuale" %}Deficiențe vizuale{% elif p == "dificultati_cognitive" %}Dificultăți cognitive{% else %}{{ p }}{% endif %}</span>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p style="font-size:0.875rem;color:var(--muted);margin:0 0 12px;">Niciun profil setat.</p>
+      {% endif %}
+      {% if student.note_accesibilitate %}
+      <p style="font-size:0.82rem;color:var(--text);margin:0;"><strong>Note:</strong> {{ student.note_accesibilitate }}</p>
+      {% endif %}
+    </div>
+
+    <!-- Date academice -->
+    <div class="card" style="margin-bottom:20px;">
+      <h2 style="margin:0 0 16px;font-size:1rem;font-weight:700;">Date academice</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div style="padding:12px;background:var(--bg);border-radius:10px;">
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:4px;">Facultate</div>
+          <div style="font-weight:600;">{% if student.grupa %}{{ student.grupa.specializare.facultate.nume }}{% else %}—{% endif %}</div>
+        </div>
+        <div style="padding:12px;background:var(--bg);border-radius:10px;">
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:4px;">Specializare</div>
+          <div style="font-weight:600;">{% if student.grupa %}{{ student.grupa.specializare.nume }}{% else %}—{% endif %}</div>
+        </div>
+        <div style="padding:12px;background:var(--bg);border-radius:10px;">
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:4px;">Grupă</div>
+          <div style="font-weight:600;">
+            {% if student.grupa %}
+              <span style="background:rgba(124,58,237,0.1);color:#6d28d9;padding:2px 8px;border-radius:6px;font-size:0.85rem;">{{ student.grupa.nume }}</span>
+            {% else %}
+              <span style="color:#d97706;">Nealocată</span>
+            {% endif %}
+          </div>
+        </div>
+        <div style="padding:12px;background:var(--bg);border-radius:10px;">
+          <div style="font-size:0.75rem;color:var(--muted);margin-bottom:4px;">An de studiu</div>
+          <div style="font-weight:600;">{% if student.grupa %}An {{ student.grupa.an_studiu }}{% else %}—{% endif %}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Activitate recenta -->
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <h2 style="margin:0;font-size:1rem;font-weight:700;">Activitate recentă</h2>
+        <span style="font-size:0.82rem;color:var(--muted);">{{ lectii_completate }} lecții completate total</span>
+      </div>
+      {% if progres %}
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        {% for p in progres %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--bg);border-radius:8px;">
+          <div>
+            <div style="font-size:0.875rem;font-weight:500;">{{ p.lectie.titlu }}</div>
+            <div style="font-size:0.75rem;color:var(--muted);">{{ p.lectie.curs.titlu }}</div>
+          </div>
+          <div style="font-size:0.75rem;color:var(--muted);white-space:nowrap;">{{ p.completat_la|date:"d.m.Y" }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p style="color:var(--muted);font-size:0.875rem;margin:0;">Nicio activitate înregistrată.</p>
+      {% endif %}
+    </div>
+  </div>
+
+
+  <!-- Coloana dreapta — actiuni -->
+  <div style="position:sticky;top:80px;">
+
+    <!-- Actiuni cont -->
+    <div class="card" style="margin-bottom:16px;">
+      <h3 style="margin:0 0 14px;font-size:0.9rem;font-weight:700;">Acțiuni cont</h3>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="actiune" value="toggle_activ">
+          <button type="submit" class="btn" style="width:100%;justify-content:center;">
+            {% if student.activ %}Dezactivează contul{% else %}Activează contul{% endif %}
+          </button>
+        </form>
+        <button onclick="document.getElementById('modal-grupa-detalii').style.display='flex'"
+                class="btn" style="width:100%;justify-content:center;display:flex;">
+          Schimbă grupa
+        </button>
+        <button onclick="document.getElementById('modal-sterge-detalii').style.display='flex'"
+                class="btn" style="width:100%;justify-content:center;display:flex;color:#dc2626;border-color:#fecaca;">
+          Șterge student
+        </button>
+      </div>
+    </div>
+
+    <!-- Info rapida -->
+    <div class="card" style="font-size:0.82rem;">
+      <h3 style="margin:0 0 12px;font-size:0.9rem;font-weight:700;">Informații rapide</h3>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--muted);">Înregistrat</span>
+          <span style="font-weight:600;">{{ student.date_joined|date:"d.m.Y" }}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--muted);">Lecții completate</span>
+          <span style="font-weight:600;">{{ lectii_completate }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL Schimbare grupă -->
+<div id="modal-grupa-detalii" role="dialog" aria-modal="true" aria-labelledby="modal-grupa-d-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:400px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <h2 id="modal-grupa-d-titlu" style="margin:0 0 16px;font-size:1.1rem;font-weight:700;">Schimbă grupa</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="aloca_grupa">
+      <div style="margin-bottom:20px;">
+        <label for="grupa-select-d" style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Grupă nouă</label>
+        <select id="grupa-select-d" name="grupa_id"
+                style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+          <option value="">Fără grupă</option>
+          {% for g in grupe %}
+          <option value="{{ g.id }}" {% if student.grupa and student.grupa.id == g.id %}selected{% endif %}>
+            {{ g.specializare.facultate.acronim }} — {{ g.specializare.acronim }} — {{ g.nume }} (An {{ g.an_studiu }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-grupa-detalii').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;">Salvează</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL Confirmare stergere -->
+<div id="modal-sterge-detalii" role="alertdialog" aria-modal="true"
+     style="display:none;position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:380px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <h3 style="margin:0 0 8px;font-size:1rem;font-weight:700;">Confirmare ștergere</h3>
+    <p style="margin:0 0 20px;font-size:0.875rem;color:var(--muted);line-height:1.5;">
+      Ești sigur că vrei să ștergi contul lui <strong>{{ student.first_name }} {{ student.last_name }}</strong>?
+      Această acțiune este ireversibilă și va șterge tot istoricul de activitate.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="sterge_student">
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-sterge-detalii').style.display='none'"
+                class="btn" style="padding:8px 18px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:8px 18px;background:#dc2626;border-color:#dc2626;">Șterge</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+['modal-grupa-detalii','modal-sterge-detalii'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.style.display = 'none';
+  });
+});
+
+function deschideModalProfilDetalii() {
+  fetch('/universitate/student/{{ student.id }}/profil-accesibilitate/')
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById('modal-profil-detalii-nume').textContent = d.nume;
+      document.querySelectorAll('.profil-acc-check-detalii').forEach(cb => {
+        cb.checked = d.profil.includes(cb.value);
+      });
+      document.getElementById('modal-profil-detalii-note').value = d.note;
+      document.getElementById('modal-profil-detalii').style.display = 'flex';
+    });
+}
+function inchideModalProfilDetalii() {
+  document.getElementById('modal-profil-detalii').style.display = 'none';
+}
+function salveazaProfilDetalii() {
+  const profil = Array.from(document.querySelectorAll('.profil-acc-check-detalii:checked')).map(cb => cb.value);
+  const note = document.getElementById('modal-profil-detalii-note').value.trim();
+  fetch('/universitate/student/{{ student.id }}/profil-accesibilitate/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+    body: JSON.stringify({profil_accesibilitate: profil, note_accesibilitate: note})
+  }).then(() => location.reload());
+}
+</script>
+
+<div id="modal-profil-detalii" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:440px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <h2 style="margin:0;font-size:1.1rem;font-weight:700;">Profil accesibilitate</h2>
+      <button onclick="inchideModalProfilDetalii()" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:var(--muted);">✕</button>
+    </div>
+    <p id="modal-profil-detalii-nume" style="font-size:0.85rem;color:var(--muted);margin:0 0 16px;"></p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+        <input type="checkbox" value="dislexie" class="profil-acc-check-detalii" style="margin-top:2px;accent-color:#f59e0b;">
+        <div><div style="font-weight:600;font-size:0.875rem;">Dislexie</div><div style="font-size:0.78rem;color:var(--muted);">Întrebări scurte, vocabular simplu, preferă grilă.</div></div>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+        <input type="checkbox" value="adhd" class="profil-acc-check-detalii" style="margin-top:2px;accent-color:#f59e0b;">
+        <div><div style="font-weight:600;font-size:0.875rem;">ADHD / dificultăți de atenție</div><div style="font-size:0.78rem;color:var(--muted);">Teste mai scurte, un tip de întrebare odată.</div></div>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+        <input type="checkbox" value="deficiente_vizuale" class="profil-acc-check-detalii" style="margin-top:2px;accent-color:#f59e0b;">
+        <div><div style="font-weight:600;font-size:0.875rem;">Deficiențe vizuale</div><div style="font-size:0.78rem;color:var(--muted);">Fără referințe la diagrame sau tabele.</div></div>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+        <input type="checkbox" value="dificultati_cognitive" class="profil-acc-check-detalii" style="margin-top:2px;accent-color:#f59e0b;">
+        <div><div style="font-weight:600;font-size:0.875rem;">Dificultăți cognitive / învățare lentă</div><div style="font-size:0.78rem;color:var(--muted);">Limbaj simplu, termeni tehnici explicați.</div></div>
+      </label>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:0.82rem;font-weight:600;display:block;margin-bottom:6px;">Alte nevoi (opțional)</label>
+      <textarea id="modal-profil-detalii-note" rows="3" placeholder="Descrie nevoile specifice ale studentului..." style="width:100%;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:0.875rem;font-family:inherit;color:var(--text);background:var(--bg);resize:vertical;"></textarea>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button onclick="inchideModalProfilDetalii()" class="btn" style="padding:8px 18px;">Anulează</button>
+      <button onclick="salveazaProfilDetalii()" class="btn btn-primary" style="padding:8px 18px;">Salvează</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

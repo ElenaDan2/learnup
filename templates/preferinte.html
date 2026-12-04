@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% block title %}Preferințe accesibilitate — LearnUp{% endblock %}
+
+{% block content %}
+
+<!-- Aria-live region pentru anunțuri screen reader -->
+<div id="pref-announce"
+     role="status"
+     aria-live="polite"
+     aria-atomic="true"
+     style="position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden;">
+</div>
+
+<section style="max-width:680px; margin:0 auto;">
+
+  <div style="margin-bottom:28px;">
+    <p style="font-size:0.8rem; font-weight:600; color:var(--primary);
+              text-transform:uppercase; letter-spacing:0.08em; margin:0 0 6px;">
+      Accesibilitate
+    </p>
+    <h1 style="margin:0 0 8px; font-size:1.75rem;">Preferințe de afișare</h1>
+    <p style="color:var(--muted); margin:0;">
+      Modificările se aplică imediat și sunt salvate automat.
+    </p>
+  </div>
+
+  <!-- Status save -->
+  <div id="pref-status"
+       role="status"
+       aria-live="polite"
+       style="font-size:0.82rem; color:var(--muted); min-height:20px; margin-bottom:20px;">
+  </div>
+
+  <!-- Card Font mărit -->
+  <div class="card pref-card" id="card-font">
+    <div style="display:flex; align-items:center; gap:20px;">
+      <div class="pref-icon" aria-hidden="true">Aa</div>
+      <div style="flex:1;">
+        <span class="preferinta-label" id="pref-label-font">Font mărit</span>
+        <p class="preferinta-desc" id="pref-desc-font" style="margin:4px 0 12px;">
+          Mărește dimensiunea textului cu 25% pentru o lectură mai ușoară.
+          Recomandat pentru utilizatorii cu dificultăți de vedere.
+        </p>
+        <!-- Preview live -->
+        <div class="pref-preview" aria-hidden="true" id="preview-font">
+          <span class="pref-preview-before">Text normal</span>
+          <span class="pref-preview-arrow">→</span>
+          <span class="pref-preview-after" style="font-size:1.125em;">Text mărit</span>
+        </div>
+      </div>
+      <div class="toggle-wrap" style="flex-shrink:0;">
+        <input type="checkbox" id="pref-font-mare"
+               class="toggle-input pref-toggle"
+               role="switch"
+               aria-labelledby="pref-label-font"
+               aria-describedby="pref-desc-font"
+               data-pref="font_mare"
+               data-class="font-mare"
+               data-on="Font mărit activat — textul este acum mai mare."
+               data-off="Font mărit dezactivat — textul revine la dimensiunea normală."
+               {% if user.font_mare %}checked{% endif %}>
+        <label for="pref-font-mare" class="toggle-label" aria-hidden="true"></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card Contrast ridicat -->
+  <div class="card pref-card" id="card-contrast">
+    <div style="display:flex; align-items:center; gap:20px;">
+      <div class="pref-icon pref-icon-contrast" aria-hidden="true">◑</div>
+      <div style="flex:1;">
+        <span class="preferinta-label" id="pref-label-contrast">Contrast ridicat</span>
+        <p class="preferinta-desc" id="pref-desc-contrast" style="margin:4px 0 12px;">
+          Mărește contrastul culorilor pentru o vizibilitate mai bună.
+          Util pentru utilizatorii cu deficiențe de vedere sau în condiții de lumină puternică.
+        </p>
+        <!-- Preview live -->
+        <div class="pref-preview" aria-hidden="true">
+          <span class="pref-preview-before"
+                style="background:#f6f8fc; color:#374557; border:1px solid #e5e7eb;
+                       padding:2px 8px; border-radius:4px; font-size:0.82rem;">
+            Normal
+          </span>
+          <span class="pref-preview-arrow">→</span>
+          <span class="pref-preview-after"
+                style="background:#fff; color:#000; border:1px solid #000;
+                       padding:2px 8px; border-radius:4px; font-size:0.82rem; font-weight:600;">
+            Contrast ridicat
+          </span>
+        </div>
+      </div>
+      <div class="toggle-wrap" style="flex-shrink:0;">
+        <input type="checkbox" id="pref-contrast"
+               class="toggle-input pref-toggle"
+               role="switch"
+               aria-labelledby="pref-label-contrast"
+               aria-describedby="pref-desc-contrast"
+               data-pref="contrast_ridicat"
+               data-class="contrast-ridicat"
+               data-on="Contrast ridicat activat — culorile au acum contrast mai mare."
+               data-off="Contrast ridicat dezactivat — culorile revin la normal."
+               {% if user.contrast_ridicat %}checked{% endif %}>
+        <label for="pref-contrast" class="toggle-label" aria-hidden="true"></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card Reducere animații -->
+  <div class="card pref-card" id="card-motion">
+    <div style="display:flex; align-items:center; gap:20px;">
+      <div class="pref-icon" aria-hidden="true" style="font-size:1.4rem;">⏸</div>
+      <div style="flex:1;">
+        <span class="preferinta-label" id="pref-label-motion">Reducere animații</span>
+        <p class="preferinta-desc" id="pref-desc-motion" style="margin:4px 0 12px;">
+          Dezactivează animațiile și tranzițiile din interfață.
+          Recomandat pentru utilizatorii cu sensibilitate la mișcare sau epilepsie fotosensibilă.
+        </p>
+        <!-- Preview live -->
+        <div class="pref-preview" aria-hidden="true">
+          <span class="pref-preview-before pref-anim-demo">● Animat</span>
+          <span class="pref-preview-arrow">→</span>
+          <span class="pref-preview-after" style="opacity:0.6;">● Fără animație</span>
+        </div>
+      </div>
+      <div class="toggle-wrap" style="flex-shrink:0;">
+        <input type="checkbox" id="pref-motion"
+               class="toggle-input pref-toggle"
+               role="switch"
+               aria-labelledby="pref-label-motion"
+               aria-describedby="pref-desc-motion"
+               data-pref="reduce_motion"
+               data-class="reduce-motion"
+               data-on="Reducere animații activată — tranzițiile sunt dezactivate."
+               data-off="Reducere animații dezactivată — tranzițiile sunt active."
+               {% if user.reduce_motion %}checked{% endif %}>
+        <label for="pref-motion" class="toggle-label" aria-hidden="true"></label>
+      </div>
+    </div>
+  </div>
+
+<!-- MOD DALTONISM -->
+<div class="pref-card" style="margin-bottom:16px;">
+  <div style="display:flex; align-items:flex-start; gap:16px;">
+    <div class="pref-icon" style="background:#EDE9FE;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="#6D28D9" stroke-width="1.5"/>
+        <path d="M12 3C12 3 7 8 7 12s5 9 5 9" stroke="#6D28D9" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M12 3c0 0 5 5 5 9s-5 9-5 9" stroke="#A78BFA" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div style="flex:1;">
+<h2 style="margin:0 0 4px; font-size:1rem; font-weight:700;">Mod daltonism</h2>
+      <p style="margin:0 0 14px; font-size:0.875rem; color:var(--muted); line-height:1.5;">
+        Aplică filtre de culoare adaptate tipului de daltonism. Util pentru deficiențe de percepție a culorilor.
+      </p>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button class="dalton-btn {% if not user.mod_daltonism %}dalton-activ{% endif %}"
+                onclick="setDaltonism('')" data-val="">Fără filtru</button>
+        <button class="dalton-btn {% if user.mod_daltonism == 'deuteranopie' %}dalton-activ{% endif %}"
+                onclick="setDaltonism('deuteranopie')" data-val="deuteranopie">Deuteranopie (verde)</button>
+        <button class="dalton-btn {% if user.mod_daltonism == 'protanopie' %}dalton-activ{% endif %}"
+                onclick="setDaltonism('protanopie')" data-val="protanopie">Protanopie (roșu)</button>
+        <button class="dalton-btn {% if user.mod_daltonism == 'tritanopie' %}dalton-activ{% endif %}"
+                onclick="setDaltonism('tritanopie')" data-val="tritanopie">Tritanopie (albastru)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FONT OPENDYSLEXIC -->
+<div class="pref-card" style="margin-bottom:16px;">
+  <div style="display:flex; align-items:flex-start; gap:16px;">
+    <div class="pref-icon" style="background:#FEF3C7;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M4 6h16M4 10h10M4 14h12M4 18h8" stroke="#D97706" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div style="flex:1; display:flex; align-items:flex-start; justify-content:space-between; gap:16px;">
+      <div>
+       <h3 style="margin:0 0 4px; font-size:1rem; font-weight:700;">Font OpenDyslexic</h3>
+        <p style="margin:0 0 10px; font-size:0.875rem; color:var(--muted); line-height:1.5;">
+          Font special creat pentru persoanele cu dislexie. Literele au baze mai grele pentru a reduce răsturnarea vizuală.
+        </p>
+        <p style="font-family:'OpenDyslexic', sans-serif; font-size:0.9rem; color:var(--text); margin:0;">
+          Acesta este un exemplu de text cu OpenDyslexic.
+        </p>
+      </div>
+      <div class="toggle-wrap" style="flex-shrink:0; margin-top:4px;">
+        <input type="checkbox" id="pref-opendyslexic" class="toggle-input"
+               role="switch" aria-label="Font OpenDyslexic"
+               {% if user.font_opendyslexic %}checked{% endif %}
+               onchange="salveazaOpendyslexic(this.checked)">
+        <label for="pref-opendyslexic" class="toggle-label" aria-hidden="true"></label>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+  <!-- Link înapoi la dashboard -->
+  <div style="margin-top:24px; text-align:center;">
+    <a href="{% url 'dashboard' %}"
+       style="font-size:0.875rem; color:var(--muted); text-decoration:none;">
+      ← Înapoi la dashboard
+    </a>
+  </div>
+
+</section>
+
+<style>
+.profil-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.profil-option:last-of-type { border-bottom: none; }
+.profil-option input[type="checkbox"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.profil-option strong { font-size: 0.9rem; display: block; margin-bottom: 2px; }
+.profil-option p { font-size: 0.82rem; color: var(--muted); margin: 0; }
+</style>
+
+<script>
+const CSRF = '{{ csrf_token }}';
+
+function prefSetStatus(text, ok = true) {
+  const status = document.getElementById('pref-status');
+  if (!status) return;
+  status.textContent = text;
+  status.style.color = ok ? 'var(--muted)' : '#b91c1c';
+  if (ok && text) {
+    setTimeout(() => { status.textContent = ''; }, 2500);
+  }
+}
+
+function prefAnunta(text) {
+  const announce = document.getElementById('pref-announce');
+  if (!announce) return;
+  announce.textContent = '';
+  setTimeout(() => { announce.textContent = text; }, 50);
+}
+
+function aplicaPreferintaVizual(pref, activ) {
+  const map = {
+    font_mare: 'font-mare',
+    contrast_ridicat: 'contrast-ridicat',
+    reduce_motion: 'reduce-motion',
+  };
+  const cls = map[pref];
+  if (cls) {
+    document.body.classList.toggle(cls, activ);
+    document.documentElement.classList.toggle(cls, activ);
+  }
+}
+
+function salveazaPreferinta(data, mesajOk = '✓ Preferința a fost salvată.') {
+  prefSetStatus('Se salvează...');
+
+  return fetch("{% url 'preferinte_ajax' %}", {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': CSRF,
+    },
+    body: JSON.stringify(data),
+  })
+  .then(response => {
+    if (!response.ok) {
+      throw new Error('HTTP ' + response.status);
+    }
+    return response.json();
+  })
+  .then(data => {
+    if (data.ok) {
+      prefSetStatus(mesajOk, true);
+    } else {
+      prefSetStatus('Eroare la salvare.', false);
+    }
+    return data;
+  })
+  .catch(error => {
+    console.error('Eroare salvare preferințe:', error);
+    prefSetStatus('Eroare la salvare. Verifică serverul sau consola.', false);
+  });
+}
+
+function salveazaToatePreferintele() {
+  const payload = {};
+  const font = document.getElementById('pref-font-mare');
+  const contrast = document.getElementById('pref-contrast');
+  const motion = document.getElementById('pref-motion');
+
+  if (font) payload.font_mare = font.checked;
+  if (contrast) payload.contrast_ridicat = contrast.checked;
+  if (motion) payload.reduce_motion = motion.checked;
+
+  return salveazaPreferinta(payload, '✓ Preferințele au fost salvate.');
+}
+
+// Toggle-uri principale: se aplică instant și apoi se salvează în DB.
+document.querySelectorAll('.pref-toggle').forEach(toggle => {
+  toggle.addEventListener('change', function() {
+    const pref = this.dataset.pref;
+    const activ = this.checked;
+    const mesaj = activ ? this.dataset.on : this.dataset.off;
+
+    aplicaPreferintaVizual(pref, activ);
+    prefAnunta(mesaj);
+    salveazaPreferinta({ [pref]: activ }, '✓ Preferința a fost salvată.');
+  });
+});
+
+// Blocul acesta există doar dacă pagina are și profilul extins de accesibilitate.
+// Dacă elementul lipsește, nu mai stricăm tot JS-ul paginii.
+const btnProfil = document.getElementById('btn-salveaza-profil');
+if (btnProfil) {
+  btnProfil.addEventListener('click', function() {
+    const profil = Array.from(document.querySelectorAll('.profil-checkbox:checked')).map(cb => cb.value);
+    const noteEl = document.getElementById('note-accesibilitate');
+    const note = noteEl ? noteEl.value.trim() : '';
+    const status = document.getElementById('profil-status') || document.getElementById('pref-status');
+
+    if (status) status.textContent = 'Se salvează...';
+
+    salveazaPreferinta({
+      profil_accesibilitate: profil,
+      note_accesibilitate: note,
+    }, '✓ Profilul a fost salvat.');
+  });
+}
+</script>
+
+<style>
+@import url('https://fonts.cdnfonts.com/css/opendyslexic');
+
+.dalton-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .2s;
+}
+.dalton-btn:hover { border-color: #6D28D9; color: #6D28D9; }
+.dalton-activ {
+  background: #EDE9FE;
+  border-color: #6D28D9;
+  color: #5B21B6;
+  font-weight: 700;
+}
+</style>
+
+<script>
+let _daltonismCurent = "{{ user.mod_daltonism }}";
+
+function setDaltonism(val) {
+  _daltonismCurent = val;
+
+  document.querySelectorAll('.dalton-btn').forEach(btn => {
+    const activ = btn.dataset.val === val;
+    btn.classList.toggle('dalton-activ', activ);
+    btn.setAttribute('aria-pressed', activ ? 'true' : 'false');
+  });
+
+  aplicaDaltonism(val);
+  salveazaPreferinta({ mod_daltonism: val }, '✓ Filtrul de culoare a fost salvat.');
+}
+
+function aplicaDaltonism(val) {
+  const filtre = {
+    '': 'none',
+    'deuteranopie': 'url(#filter-deuteranopie)',
+    'protanopie':   'url(#filter-protanopie)',
+    'tritanopie':   'url(#filter-tritanopie)',
+  };
+  document.documentElement.style.filter = filtre[val] || 'none';
+}
+
+function salveazaOpendyslexic(activ) {
+  if (activ) {
+    document.body.classList.add('od-activ');
+    document.documentElement.classList.add('od-activ');
+    document.body.style.fontFamily = "'OpenDyslexic', sans-serif";
+  } else {
+    document.body.classList.remove('od-activ');
+    document.documentElement.classList.remove('od-activ');
+    document.body.style.fontFamily = '';
+  }
+
+  prefAnunta(activ ? 'Font OpenDyslexic activat.' : 'Font OpenDyslexic dezactivat.');
+  salveazaPreferinta({ font_opendyslexic: activ }, '✓ Fontul OpenDyslexic a fost salvat.');
+}
+
+// Aplică la încărcare preferințele care nu sunt doar clase de body.
+document.addEventListener('DOMContentLoaded', () => {
+  if (_daltonismCurent) aplicaDaltonism(_daltonismCurent);
+
+  document.querySelectorAll('.dalton-btn').forEach(btn => {
+    const activ = btn.dataset.val === _daltonismCurent;
+    btn.setAttribute('aria-pressed', activ ? 'true' : 'false');
+    btn.setAttribute('type', 'button');
+  });
+
+  {% if user.font_opendyslexic %}
+  document.body.classList.add('od-activ');
+  document.documentElement.classList.add('od-activ');
+  document.body.style.fontFamily = "'OpenDyslexic', sans-serif";
+  {% endif %}
+});
+</script>
+
+<!-- Filtre SVG daltonism -->
+<svg style="position:absolute; width:0; height:0;" aria-hidden="true">
+  <defs>
+    <filter id="filter-deuteranopie">
+      <feColorMatrix type="matrix" values="0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0"/>
+    </filter>
+    <filter id="filter-protanopie">
+      <feColorMatrix type="matrix" values="0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0"/>
+    </filter>
+    <filter id="filter-tritanopie">
+      <feColorMatrix type="matrix" values="0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0"/>
+    </filter>
+  </defs>
+</svg>
+
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Rapoarte — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'admin_dashboard' %}" style="color:var(--muted);text-decoration:none;">Panou administrare</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--text);font-weight:600;">Rapoarte</li>
+  </ol>
+</nav>
+
+<div style="margin-bottom:24px;">
+  <h1 style="margin:0 0 4px;font-size:1.4rem;">Rapoarte</h1>
+  <p style="margin:0;font-size:0.875rem;color:var(--muted);">{{ user.universitate.nume }}</p>
+</div>
+
+<!-- KPI-uri activitate -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:24px;" role="list">
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:#16a34a;">{{ activi_7zile }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Studenți activi</div>
+    <div style="font-size:0.7rem;color:var(--muted);">ultimele 7 zile</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:#0891b2;">{{ activi_30zile }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Studenți activi</div>
+    <div style="font-size:0.7rem;color:var(--muted);">ultimele 30 zile</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:var(--primary);">{{ total_completari }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Lecții completate</div>
+    <div style="font-size:0.7rem;color:var(--muted);">total platformă</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:#7c3aed;">{{ studenti_activi }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Studenți cu cont activ</div>
+    <div style="font-size:0.7rem;color:var(--muted);">înregistrați în platformă</div>
+  </div>
+</div>
+
+<!-- Filtre -->
+<div class="card" style="margin-bottom:20px;">
+  <form method="get" action="{% url 'admin_rapoarte' %}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+    <div style="min-width:160px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Facultate</label>
+      <select name="facultate" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="">Toate</option>
+        {% for f in facultati %}<option value="{{ f.id }}" {% if filtru_facultate == f.id|stringformat:"s" %}selected{% endif %}>{{ f.acronim }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="min-width:140px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Grupă</label>
+      <select name="grupa" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="">Toate</option>
+        {% for g in grupe %}<option value="{{ g.id }}" {% if filtru_grupa == g.id|stringformat:"s" %}selected{% endif %}>{{ g.specializare.facultate.acronim }} — {{ g.nume }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-primary" style="padding:8px 14px;display:inline-flex;align-items:center;gap:4px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Filtrează
+      </button>
+      {% if filtru_facultate or filtru_grupa %}
+      <a href="{% url 'admin_rapoarte' %}" class="btn" style="padding:8px 14px;">Resetează</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Raport progres per curs -->
+<div class="card" style="padding:0;overflow:hidden;">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--border);">
+    <h2 style="margin:0;font-size:1rem;font-weight:700;">Progres per curs</h2>
+    <p style="margin:4px 0 0;font-size:0.78rem;color:var(--muted);">Ordonat descrescător după progresul mediu al studenților</p>
+  </div>
+
+  {% if raport_cursuri %}
+  <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;font-size:0.875rem;">
+      <thead>
+        <tr style="border-bottom:2px solid var(--border);background:var(--bg);">
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Curs</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Profesor</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Studenți</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Lecții</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em; min-width:200px;">Progres mediu</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in raport_cursuri %}
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="padding:12px 16px;">
+            <div style="font-weight:600;">{{ r.curs.titlu }}</div>
+            {% if r.curs.facultate %}<div style="font-size:0.75rem;color:var(--muted);">{{ r.curs.facultate.acronim }}</div>{% endif %}
+          </td>
+          <td style="padding:12px 16px;font-size:0.875rem;color:var(--muted);">
+            {% if r.curs.profesor %}{{ r.curs.profesor.last_name }} {{ r.curs.profesor.first_name }}{% else %}—{% endif %}
+          </td>
+          <td style="padding:12px 16px;font-weight:600;">{{ r.nr_studenti }}</td>
+          <td style="padding:12px 16px;font-weight:600;">{{ r.total_lectii }}</td>
+          <td style="padding:12px 16px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="flex:1;background:var(--border);border-radius:999px;height:8px;overflow:hidden;">
+                <div style="height:8px;border-radius:999px;width:{{ r.progres_mediu }}%;
+                  background:{% if r.progres_mediu >= 70 %}#16a34a{% elif r.progres_mediu >= 40 %}#f59e0b{% else %}#dc2626{% endif %};
+                  transition:width .6s ease;"></div>
+              </div>
+              <span style="font-weight:700;font-size:0.875rem;min-width:36px;
+                color:{% if r.progres_mediu >= 70 %}#16a34a{% elif r.progres_mediu >= 40 %}#d97706{% else %}#dc2626{% endif %};">
+                {{ r.progres_mediu }}%
+              </span>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="padding:48px;text-align:center;color:var(--muted);">
+    <p style="margin:0;font-size:0.9rem;">Niciun curs activ găsit.</p>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

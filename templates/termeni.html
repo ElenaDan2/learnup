@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Termeni și condiții — LearnUp{% endblock %}
+
+{% block content %}
+<section style="max-width:760px; margin:0 auto;">
+
+  <div style="margin-bottom:32px;">
+    <a href="{% url 'home' %}" style="display:inline-flex; align-items:center; gap:6px; color:var(--muted); text-decoration:none; font-size:0.875rem; margin-bottom:24px;"
+   onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">
+  ← Înapoi la pagina principală
+</a>
+    <p style="font-size:0.8rem; font-weight:600; color:var(--primary);
+              text-transform:uppercase; letter-spacing:0.08em; margin:0 0 6px;">
+      Legal
+    </p>
+    <h1 style="margin:0 0 8px;">Termeni și condiții</h1>
+    <p style="color:var(--muted); margin:0; font-size:0.875rem;">
+      Ultima actualizare: 21 martie 2026
+    </p>
+  </div>
+
+  <div class="card" style="padding:36px 40px; line-height:1.8;">
+
+    <div class="termeni-sectiune">
+      <h2>1. Despre platformă</h2>
+      <p>LearnUp este o platformă de e-learning destinată instituțiilor de învățământ superior din România. Platforma este proiectată conform standardelor internaționale de accesibilitate WCAG 2.1 Nivel AA și oferă acces la cursuri, materiale didactice și instrumente de monitorizare a progresului studenților.</p>
+    </div>
+
+    <div class="termeni-sectiune">
+      <h2>2. Utilizatori și conturi</h2>
+      <p>Accesul la platformă este permis exclusiv utilizatorilor înregistrați. Există trei tipuri de conturi:</p>
+      <ul>
+        <li><strong>Administrator universitate</strong> — gestionează structura instituțională, studenții și profesorii</li>
+        <li><strong>Profesor</strong> — creează și administrează cursuri și materiale didactice</li>
+        <li><strong>Student</strong> — accesează cursurile alocate și urmărește propriul progres</li>
+      </ul>
+      <p>Fiecare utilizator este responsabil pentru securitatea credențialelor sale de acces. Partajarea contului este interzisă.</p>
+    </div>
+
+    <div class="termeni-sectiune">
+      <h2>3. Abonament instituțional</h2>
+      <p>Accesul la platformă se realizează printr-un abonament achiziționat de instituția de învățământ. Prețul abonamentului este calculat în funcție de numărul estimat de studenți activi. Abonamentul poate fi lunar sau anual, cu posibilitatea de reînnoire automată.</p>
+      <p>La achiziționarea abonamentului, universitatea primește un cod unic de acces pe care îl distribuie studenților și profesorilor pentru înregistrare.</p>
+    </div>
+
+    <div class="termeni-sectiune">
+      <h2>4. Date cu caracter personal și GDPR</h2>
+      <p>LearnUp prelucrează datele personale ale utilizatorilor în conformitate cu Regulamentul (UE) 2016/679 (GDPR). Datele colectate includ: numele, adresa de email instituțional, progresul în cadrul cursurilor și preferințele de accesibilitate.</p>
+      <p>Datele nu sunt transmise către terți și sunt utilizate exclusiv pentru funcționarea platformei. Fiecare universitate deține controlul complet asupra datelor utilizatorilor săi.</p>
+      <p>Utilizatorii au dreptul la acces, rectificare și ștergere a datelor personale. Solicitările pot fi trimise la <a href="mailto:contact@learnup.ro" style="color:var(--primary);">contact@learnup.ro</a>.</p>
+    </div>
+
+    <div class="termeni-sectiune">
+      <h2>5. Proprietate intelectuală</h2>
+      <p>Materialele didactice încărcate pe platformă rămân proprietatea intelectuală a profesorilor sau instituțiilor care le-au creat. LearnUp nu revendică niciun drept asupra conținutului educațional.</p>
+      <p>Codul sursă, designul și funcționalitățile platformei LearnUp sunt proprietatea exclusivă a echipei de dezvoltare și sunt protejate de legislația privind drepturile de autor.</p>
+    </div>
+
+    <div class="termeni-sectiune">
+      <h2>6. Accesibilitate</h2>
+      <p>LearnUp se angajează să mențină conformitatea cu standardele WCAG 2.1 Nivel AA. Platforma oferă funcționalități de accesibilitate precum font mărit, contrast ridicat, reducere animații, navigare din tastatură și compatibilitate cu cititoare de ecran.</p>
+      <p>Dacă întâmpinați dificultăți de accesibilitate, vă rugăm să ne contactați la <a href="mailto:contact@learnup.ro" style="color:var(--primary);">contact@learnup.ro</a>.</p>
+    </div>
+
+    <div class="termeni-sectiune">
+      <h2>7. Limitarea răspunderii</h2>
+      <p>LearnUp nu este responsabilă pentru conținutul materialelor didactice încărcate de profesori sau instituții. Platforma este oferită „ca atare" și nu garantează disponibilitatea neîntreruptă a serviciului, deși depunem toate eforturile pentru a asigura o funcționare optimă.</p>
+    </div>
+
+    <div class="termeni-sectiune">
+      <h2>8. Modificări ale termenilor</h2>
+      <p>LearnUp își rezervă dreptul de a modifica acești termeni. Utilizatorii vor fi notificați prin email cu cel puțin 30 de zile înainte de intrarea în vigoare a modificărilor. Continuarea utilizării platformei după această perioadă constituie acceptarea noilor termeni.</p>
+    </div>
+
+    <div class="termeni-sectiune" style="border-bottom:none; padding-bottom:0; margin-bottom:0;">
+      <h2>9. Contact</h2>
+      <p>Pentru orice întrebări legate de acești termeni:</p>
+      <p>
+        <strong>Email:</strong> <a href="mailto:contact@learnup.ro" style="color:var(--primary);">contact@learnup.ro</a><br>
+        <strong>Telefon:</strong> <a href="tel:+40721000000" style="color:var(--primary);">+40 721 000 000</a><br>
+        <strong>Program:</strong> Luni–Vineri, 9:00–18:00
+      </p>
+    </div>
+
+  </div>
+
+  <div style="margin-top:24px; text-align:center;">
+    <a href="{% url 'home' %}"
+       style="font-size:0.875rem; color:var(--muted); text-decoration:none;">
+      ← Înapoi la pagina principală
+    </a>
+  </div>
+
+</section>
+{% endblock %}

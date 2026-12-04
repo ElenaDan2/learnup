@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}{{ profesor.first_name }} {{ profesor.last_name }} — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'admin_dashboard' %}" style="color:var(--muted);text-decoration:none;">Panou administrare</a></li>
+    <li aria-hidden="true">›</li>
+    <li><a href="{% url 'admin_profesori' %}" style="color:var(--muted);text-decoration:none;">Profesori</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--text);font-weight:600;">{{ profesor.last_name }} {{ profesor.first_name }}</li>
+  </ol>
+</nav>
+
+{% if messages %}
+  {% for message in messages %}
+  <div role="alert" style="padding:12px 16px;border-radius:10px;margin-bottom:16px;font-size:0.875rem;
+    {% if message.tags == 'error' %}background:#FEF2F2;border-left:3px solid #dc2626;color:#991B1B;
+    {% else %}background:#F0FDF4;border-left:3px solid #16a34a;color:#166534;{% endif %}">
+    {{ message }}
+  </div>
+  {% endfor %}
+{% endif %}
+
+<div style="display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start;">
+
+  <div>
+    <!-- Header -->
+    <div class="card" style="margin-bottom:20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:16px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:rgba(8,145,178,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <span style="font-size:1.4rem;font-weight:800;color:#0e7490;">
+              {{ profesor.first_name|first }}{{ profesor.last_name|first }}
+            </span>
+          </div>
+          <div>
+            <h1 style="margin:0 0 4px;font-size:1.3rem;font-weight:700;">
+              {{ profesor.last_name }} {{ profesor.first_name }}
+            </h1>
+            <p style="margin:0;font-size:0.875rem;color:var(--muted);">{{ profesor.email }}</p>
+          </div>
+        </div>
+        {% if profesor.activ %}
+          <span style="display:inline-flex;align-items:center;gap:6px;background:#F0FDF4;color:#166534;padding:6px 14px;border-radius:999px;font-size:0.82rem;font-weight:700;">
+            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#16a34a"/></svg>Cont activ
+          </span>
+        {% else %}
+          <span style="display:inline-flex;align-items:center;gap:6px;background:#F8FAFC;color:var(--muted);padding:6px 14px;border-radius:999px;font-size:0.82rem;font-weight:700;border:1px solid var(--border);">
+            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#94a3b8"/></svg>Cont inactiv
+          </span>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Statistici -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
+      <div class="card" style="padding:16px;text-align:center;">
+        <div style="font-size:1.8rem;font-weight:800;color:#0891b2;">{{ cursuri|length }}</div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Cursuri predate</div>
+      </div>
+      <div class="card" style="padding:16px;text-align:center;">
+        <div style="font-size:1.8rem;font-weight:800;color:var(--primary);">{{ total_studenti }}</div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Studenți activi</div>
+      </div>
+      <div class="card" style="padding:16px;text-align:center;">
+        <div style="font-size:1.8rem;font-weight:800;color:#7c3aed;">{{ total_lectii }}</div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Lecții create</div>
+      </div>
+    </div>
+
+    <!-- Cursuri -->
+    <div class="card">
+      <h2 style="margin:0 0 16px;font-size:1rem;font-weight:700;">Cursuri predate</h2>
+      {% if cursuri %}
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        {% for curs in cursuri %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--bg);border-radius:10px;border:1px solid var(--border);">
+          <div>
+            <div style="font-weight:600;font-size:0.9rem;">{{ curs.titlu }}</div>
+            <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+              {{ curs.nr_lectii }} lecții &nbsp;·&nbsp; {{ curs.nr_studenti }} studenți activi
+            </div>
+          </div>
+          {% if curs.activ %}
+            <span style="background:#F0FDF4;color:#166534;padding:2px 8px;border-radius:6px;font-size:0.75rem;font-weight:600;">Activ</span>
+          {% else %}
+            <span style="background:#F8FAFC;color:var(--muted);padding:2px 8px;border-radius:6px;font-size:0.75rem;font-weight:600;border:1px solid var(--border);">Inactiv</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p style="color:var(--muted);font-size:0.875rem;margin:0;">Niciun curs asociat.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Actiuni -->
+  <div style="position:sticky;top:80px;">
+    <div class="card">
+      <h3 style="margin:0 0 14px;font-size:0.9rem;font-weight:700;">Acțiuni cont</h3>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="actiune" value="toggle_activ">
+          <button type="submit" class="btn" style="width:100%;justify-content:center;">
+            {% if profesor.activ %}Dezactivează contul{% else %}Activează contul{% endif %}
+          </button>
+        </form>
+        <button onclick="document.getElementById('modal-sterge').style.display='flex'"
+                class="btn" style="width:100%;justify-content:center;display:flex;color:#dc2626;border-color:#fecaca;">
+          Șterge profesor
+        </button>
+      </div>
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);font-size:0.82rem;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+          <span style="color:var(--muted);">Înregistrat</span>
+          <span style="font-weight:600;">{{ profesor.date_joined|date:"d.m.Y" }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL Confirmare stergere -->
+<div id="modal-sterge" role="alertdialog" aria-modal="true"
+     style="display:none;position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:380px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <h3 style="margin:0 0 8px;font-size:1rem;font-weight:700;">Confirmare ștergere</h3>
+    <p style="margin:0 0 20px;font-size:0.875rem;color:var(--muted);line-height:1.5;">
+      Ești sigur că vrei să ștergi contul profesorului <strong>{{ profesor.first_name }} {{ profesor.last_name }}</strong>?
+      Cursurile asociate nu vor fi șterse.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="sterge_profesor">
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-sterge').style.display='none'"
+                class="btn" style="padding:8px 18px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:8px 18px;background:#dc2626;border-color:#dc2626;">Șterge</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.getElementById('modal-sterge').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
+</script>
+{% endblock %}

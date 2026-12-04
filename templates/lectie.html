@@ -1,0 +1,4966 @@
+{% extends "base.html" %}
+{% block title %}{{ lectie.titlu }} — LearnUp
+
+<style>
+/* FIX FINAL REAL TRANSCRIERE — nu mai depinde de panelul ascuns */
+.transcriere-forced-box {
+  display: none;
+  margin: 0;
+  padding: 22px 28px;
+  background: var(--card);
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  font-size: 0.95rem;
+  line-height: 1.8;
+  max-height: 520px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.transcriere-forced-box p {
+  margin-top: 0;
+}
+
+.file-viewer-wrap.is-fullscreen .transcriere-forced-box {
+  height: 100%;
+  max-height: none;
+  overflow-y: auto;
+}
+</style>
+
+<script>
+/* FIX FINAL REAL — taburile Vizualizare/Transcriere/Audio + TTS pe materialul deschis */
+(function() {
+  function isViewerOpen(viewer) {
+    return viewer && window.getComputedStyle(viewer).display !== 'none';
+  }
+
+  function cleanText(txt) {
+    return String(txt || '')
+      .replace(/^Text extras automat\.\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function getViewerIdFromButton(btn) {
+    if (!btn || !btn.id) return null;
+    const match = btn.id.match(/^tab-(view|text|audio)-(.+)$/);
+    return match ? { tab: match[1], id: match[2] } : null;
+  }
+
+  function ensureForcedBox(id) {
+    const viewer = document.getElementById('viewer-' + id);
+    if (!viewer) return null;
+
+    let box = viewer.querySelector('.transcriere-forced-box');
+    if (box) return box;
+
+    box = document.createElement('div');
+    box.className = 'transcriere-forced-box';
+    box.id = 'transcriere-forced-' + id;
+
+    const tabs = viewer.querySelector('.viewer-tabs');
+    if (tabs) {
+      tabs.insertAdjacentElement('afterend', box);
+    } else {
+      viewer.insertBefore(box, viewer.firstChild);
+    }
+
+    return box;
+  }
+
+  function getTranscriereHtml(id) {
+    const panel = document.getElementById('panel-text-' + id);
+    const zona = panel ? panel.querySelector('.transcriere-text-area') : null;
+
+    if (zona && cleanText(zona.innerText)) {
+      return zona.innerHTML;
+    }
+
+    return '<p style="margin:0;color:var(--muted);">Nu există transcriere disponibilă pentru acest material.</p>';
+  }
+
+  function setActiveButton(id, tab) {
+    ['view', 'text', 'audio'].forEach(t => {
+      const btn = document.getElementById('tab-' + t + '-' + id);
+      if (!btn) return;
+      const active = t === tab;
+      btn.classList.toggle('activ', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+
+  function setPanelVisibility(id, tab) {
+    const forcedBox = ensureForcedBox(id);
+
+    ['view', 'text', 'audio'].forEach(t => {
+      const panel = document.getElementById('panel-' + t + '-' + id);
+      if (!panel) return;
+
+      const active = t === tab;
+
+      panel.classList.toggle('activ', active);
+      panel.hidden = !active;
+
+      if (tab === 'text') {
+        /*
+          La transcriere ascundem panelul original și afișăm copia sigură,
+          ca să nu mai fie afectată de CSS-ul viewerului / fullscreenului.
+        */
+        panel.style.setProperty('display', 'none', 'important');
+      } else {
+        panel.style.setProperty('display', active ? 'block' : 'none', 'important');
+        panel.style.setProperty('visibility', active ? 'visible' : 'hidden', 'important');
+        panel.style.setProperty('opacity', active ? '1' : '0', 'important');
+      }
+    });
+
+    if (forcedBox) {
+      if (tab === 'text') {
+        forcedBox.innerHTML = getTranscriereHtml(id);
+        forcedBox.style.setProperty('display', 'block', 'important');
+        forcedBox.style.setProperty('visibility', 'visible', 'important');
+        forcedBox.style.setProperty('opacity', '1', 'important');
+      } else {
+        forcedBox.innerHTML = '';
+        forcedBox.style.setProperty('display', 'none', 'important');
+      }
+    }
+  }
+
+  window.switchTab = function(id, tab) {
+    window.__ttsMaterialCurent = String(id);
+
+    const viewer = document.getElementById('viewer-' + id);
+    if (viewer) {
+      viewer.style.display = 'block';
+      viewer.dataset.activeTab = tab;
+    }
+
+    setActiveButton(id, tab);
+    setPanelVisibility(id, tab);
+  };
+
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest('.viewer-tab-btn');
+    const data = getViewerIdFromButton(btn);
+    if (!data) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    window.switchTab(data.id, data.tab);
+  }, true);
+
+  /*
+    Când se deschide viewerul, memorăm materialul curent
+    și ne asigurăm că tabul Vizualizare e inițial corect.
+  */
+  if (typeof window.toggleViewer === 'function' && !window.toggleViewer.__finalRealPatch) {
+    const originalToggleViewer = window.toggleViewer;
+
+    window.toggleViewer = function(id) {
+      originalToggleViewer.apply(this, arguments);
+
+      const viewer = document.getElementById('viewer-' + id);
+      if (isViewerOpen(viewer)) {
+        window.__ttsMaterialCurent = String(id);
+        if (!viewer.dataset.activeTab) {
+          window.switchTab(id, 'view');
+        }
+      }
+    };
+
+    window.toggleViewer.__finalRealPatch = true;
+  }
+
+  function getOpenMaterialId() {
+    const fs = document.fullscreenElement;
+    if (fs && fs.classList && fs.classList.contains('file-viewer-wrap')) {
+      return fs.id.replace('viewer-', '');
+    }
+
+    if (window.__ttsMaterialCurent) {
+      const remembered = document.getElementById('viewer-' + window.__ttsMaterialCurent);
+      if (isViewerOpen(remembered)) return String(window.__ttsMaterialCurent);
+    }
+
+    const opened = Array.from(document.querySelectorAll('.file-viewer-wrap')).filter(isViewerOpen);
+    if (!opened.length) return null;
+
+    let best = opened[0];
+    let bestScore = Infinity;
+
+    opened.forEach(v => {
+      const r = v.getBoundingClientRect();
+      const visible = r.bottom > 0 && r.top < window.innerHeight;
+      const score = visible ? Math.abs(r.top - 120) : 999999;
+      if (score < bestScore) {
+        bestScore = score;
+        best = v;
+      }
+    });
+
+    return best.id.replace('viewer-', '');
+  }
+
+  function getMaterialTitle(id) {
+    const header = document.getElementById('mat-header-' + id);
+    const p = header ? header.querySelector('p') : null;
+    return cleanText(p ? p.innerText : '');
+  }
+
+  function getTranscriereText(id) {
+    const panel = document.getElementById('panel-text-' + id);
+    const zona = panel ? panel.querySelector('.transcriere-text-area') : null;
+    return cleanText(zona ? zona.innerText : '');
+  }
+
+  function getViewerText(id) {
+    const viewer = document.getElementById('viewer-' + id);
+    if (!viewer) return '';
+
+    const type = viewer.dataset.type;
+
+    if (type === 'pdf') {
+      const layer = document.getElementById('pdf-text-layer-' + id);
+      return cleanText(layer ? Array.from(layer.querySelectorAll('span')).map(s => s.textContent).join(' ') : '');
+    }
+
+    if (type === 'docx') {
+      const el = document.getElementById('docx-content-' + id);
+      return cleanText(el ? el.innerText : '');
+    }
+
+    if (type === 'xlsx') {
+      const el = document.getElementById('xlsx-content-' + id);
+      return cleanText(el ? el.innerText : '');
+    }
+
+    if (type === 'pptx') {
+      const el = document.getElementById('pptx-content-' + id);
+      return cleanText(el ? el.innerText : '');
+    }
+
+    return '';
+  }
+
+  function resetTTSButtons() {
+    const mainBtn = document.getElementById('btn-tts');
+    if (mainBtn) {
+      mainBtn.classList.remove('activ');
+      mainBtn.setAttribute('aria-pressed', 'false');
+      mainBtn.textContent = '🔊 Ascultă';
+    }
+
+    document.querySelectorAll('[id^="fs-tts-"]').forEach(btn => {
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+    });
+  }
+
+  function activateTTSButtons(id) {
+    const mainBtn = document.getElementById('btn-tts');
+    if (mainBtn) {
+      mainBtn.classList.add('activ');
+      mainBtn.setAttribute('aria-pressed', 'true');
+      mainBtn.textContent = '⏹ Oprește';
+    }
+
+    document.querySelectorAll('[id^="fs-tts-"]').forEach(btn => {
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+    });
+
+    const fsBtn = document.getElementById('fs-tts-' + id);
+    if (fsBtn) {
+      fsBtn.classList.add('on');
+      fsBtn.setAttribute('aria-pressed', 'true');
+    }
+  }
+
+  window.toggleTTS = function(id) {
+    const materialId = id || getOpenMaterialId();
+
+    if (window.ttsActiv || (typeof ttsActiv !== 'undefined' && ttsActiv)) {
+      window.speechSynthesis.cancel();
+      window.ttsActiv = false;
+      if (typeof ttsActiv !== 'undefined') ttsActiv = false;
+      resetTTSButtons();
+      return;
+    }
+
+    let text = '';
+
+    if (materialId) {
+      window.__ttsMaterialCurent = String(materialId);
+      const title = getMaterialTitle(materialId);
+      text = getTranscriereText(materialId) || getViewerText(materialId);
+      if (title && text) text = title + '. ' + text;
+    } else {
+      const continut = document.getElementById('continut-lectie');
+      text = cleanText(continut ? continut.innerText : '');
+    }
+
+    if (!text) {
+      if (typeof anuntaStatus === 'function') {
+        anuntaStatus('Nu există text disponibil pentru citire.');
+      }
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ro-RO';
+    u.rate = 0.9;
+
+    u.onend = function() {
+      window.ttsActiv = false;
+      if (typeof ttsActiv !== 'undefined') ttsActiv = false;
+      resetTTSButtons();
+    };
+
+    u.onerror = function() {
+      window.ttsActiv = false;
+      if (typeof ttsActiv !== 'undefined') ttsActiv = false;
+      resetTTSButtons();
+    };
+
+    if (typeof utterance !== 'undefined') utterance = u;
+
+    window.speechSynthesis.speak(u);
+    window.ttsActiv = true;
+    if (typeof ttsActiv !== 'undefined') ttsActiv = true;
+    activateTTSButtons(materialId);
+  };
+
+  window.fstoggleTTS = function(id) {
+    window.__ttsMaterialCurent = String(id);
+    window.toggleTTS(id);
+  };
+})();
+</script>
+
+{% endblock %}
+
+{% block content %}
+<style>
+.viewer-xlsx-area {
+  background: #f8fafc;
+  max-height: 640px;
+  overflow: auto;
+  padding: 18px;
+}
+.xlsx-viewer {
+  font-size: 14px;
+  color: var(--text);
+}
+.xlsx-sheet-name {
+  display: inline-flex;
+  margin-bottom: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(245,158,11,0.12);
+  color: #854F0B;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.xlsx-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.xlsx-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: inherit;
+}
+.xlsx-table th,
+.xlsx-table td {
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text);
+}
+.xlsx-table th {
+  background: rgba(245,158,11,0.10);
+  font-weight: 800;
+}
+.xlsx-table tr:nth-child(even) td {
+  background: rgba(15,23,42,0.025);
+}
+.xlsx-note {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.file-viewer-wrap:fullscreen .viewer-xlsx-area,
+.file-viewer-wrap:-webkit-full-screen .viewer-xlsx-area {
+  flex: 1;
+  max-height: none;
+}
+.high-contrast .viewer-xlsx-area,
+.viewer-xlsx-area.high-contrast {
+  background: #000 !important;
+  color: #fff !important;
+}
+.viewer-xlsx-area.high-contrast .xlsx-viewer,
+.viewer-xlsx-area.high-contrast .xlsx-table-wrap,
+.viewer-xlsx-area.high-contrast .xlsx-table,
+.viewer-xlsx-area.high-contrast .xlsx-table tbody,
+.viewer-xlsx-area.high-contrast .xlsx-table tr,
+.viewer-xlsx-area.high-contrast .xlsx-table th,
+.viewer-xlsx-area.high-contrast .xlsx-table td,
+.high-contrast .xlsx-table th,
+.high-contrast .xlsx-table td {
+  color: #fff !important;
+  border-color: #fff !important;
+  background: #000 !important;
+}
+.viewer-xlsx-area.high-contrast .xlsx-table th,
+.high-contrast .xlsx-table th {
+  color: #fde68a !important;
+  font-weight: 800 !important;
+}
+.viewer-xlsx-area.high-contrast .xlsx-sheet-name,
+.high-contrast .xlsx-sheet-name {
+  background: #fde68a !important;
+  color: #000 !important;
+}
+.viewer-xlsx-area.high-contrast .xlsx-note,
+.high-contrast .xlsx-note {
+  color: #fff !important;
+}
+
+.viewer-pptx-area {
+  background: #f8fafc;
+  overflow: visible !important;
+  padding: 22px 22px 28px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+
+.pptx-viewer {
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px 28px;
+}
+
+.pptx-viewer p {
+  margin: 0 0 14px;
+}
+
+.file-viewer-wrap:fullscreen .viewer-pptx-area,
+.file-viewer-wrap:-webkit-full-screen .viewer-pptx-area {
+  flex: 1;
+  max-height: none;
+}
+
+.high-contrast .viewer-pptx-area,
+.viewer-pptx-area.high-contrast,
+.high-contrast .pptx-viewer,
+.viewer-pptx-area.high-contrast .pptx-viewer {
+  background: #000 !important;
+  color: #fff !important;
+  border-color: #fff !important;
+}
+
+.high-contrast .pptx-viewer p,
+.viewer-pptx-area.high-contrast .pptx-viewer p {
+  color: #fff !important;
+}
+
+/* PPTX viewer stabil: un singur slide, cu navigare Anterior/Următor */
+.viewer-pptx-area {
+  background: #f8fafc !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 18px !important;
+}
+.pptx-normal-viewer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  color: var(--text);
+}
+.pptx-top-controls {
+  width: min(100%, 980px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 4px 0;
+  background: rgba(248, 250, 252, 0.92);
+  backdrop-filter: blur(6px);
+}
+.pptx-counter {
+  min-width: 94px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--text);
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+}
+.pptx-nav-btn {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.pptx-nav-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(245,158,11,.55);
+  background: rgba(245,158,11,.08);
+}
+.pptx-nav-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.pptx-stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  margin: 0 auto;
+  transition: width .18s ease, height .18s ease;
+}
+.pptx-slide-card {
+  width: 960px;
+  height: 540px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #d6dbe3;
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.10);
+  padding: 2.6em 4.8em;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 16px;
+  transform-origin: top center;
+  will-change: transform;
+}
+.pptx-slide-card .pptx-slide-label {
+  margin: 0 0 1em;
+  color: #64748b;
+  font-size: .82em;
+  font-weight: 800;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.pptx-slide-card h2 {
+  margin: 0 0 1.05em;
+  font-size: 2.2em;
+  line-height: 1.15;
+  text-align: center;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+.pptx-slide-card ul {
+  margin: 0 auto;
+  padding-left: 1.35em;
+  width: min(88%, 820px);
+  color: #0f172a;
+}
+.pptx-slide-card li {
+  margin: 0 0 .72em;
+  font-size: 1.05em;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.pptx-slide-empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 36px;
+}
+.file-viewer-wrap:fullscreen .viewer-pptx-area,
+.file-viewer-wrap:-webkit-full-screen .viewer-pptx-area {
+  flex: 1;
+  max-height: none !important;
+}
+.file-viewer-wrap:fullscreen .pptx-stage,
+.file-viewer-wrap:-webkit-full-screen .pptx-stage {
+  width: 980px;
+}
+.high-contrast .pptx-slide-card,
+.viewer-pptx-area.high-contrast .pptx-slide-card {
+  background: #000 !important;
+  border-color: #fff !important;
+  color: #fff !important;
+}
+.high-contrast .pptx-slide-card h2,
+.high-contrast .pptx-slide-card li,
+.viewer-pptx-area.high-contrast .pptx-slide-card h2,
+.viewer-pptx-area.high-contrast .pptx-slide-card li {
+  color: #fff !important;
+}
+.high-contrast .pptx-slide-label,
+.viewer-pptx-area.high-contrast .pptx-slide-label {
+  color: #fde68a !important;
+}
+@media (max-width: 760px) {
+  .pptx-slide-card {
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    min-height: 320px;
+    padding: 2em;
+  }
+  .pptx-slide-card h2 { font-size: 1.55em; }
+  .pptx-slide-card li { font-size: .9em; }
+  .pptx-slide-card ul { width: 100%; }
+}
+
+/* PPTX final: slide compact, fără spațiu alb inutil dedesubt */
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) .viewer-tab-panel.activ {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) .fs-layout {
+  display: block !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) .fs-sidebar {
+  display: none !important;
+}
+
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) .fs-content {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) .viewer-pptx-area {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: auto !important;
+  padding: 18px !important;
+}
+
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) .pptx-normal-viewer {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) .pptx-stage {
+  margin: 0 auto !important;
+}
+
+.file-viewer-wrap[data-type="pptx"]:not(.is-fullscreen) .pptx-slide-card {
+  margin-bottom: 0 !important;
+}
+
+/* PPTX fullscreen corect: slide-ul intră complet în ecran */
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .fs-layout {
+  overflow: hidden !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .fs-content {
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .viewer-pptx-area {
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  padding: 14px 24px 24px !important;
+  box-sizing: border-box !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-normal-viewer {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-rows: auto 1fr !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-top-controls {
+  position: static !important;
+  margin: 0 auto !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-stage {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 auto !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-slide-card {
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+
+/* Stabilizare generală zoom + text pentru materiale */
+.viewer-docx-area,
+.viewer-xlsx-area,
+.viewer-pptx-area,
+.viewer-canvas-area {
+  overflow: auto !important;
+}
+
+.docx-viewer {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.xlsx-viewer {
+  transform-origin: top left;
+}
+
+.file-viewer-wrap.is-fullscreen .viewer-docx-area,
+.file-viewer-wrap.is-fullscreen .viewer-xlsx-area,
+.file-viewer-wrap.is-fullscreen .viewer-canvas-area {
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+
+.file-viewer-wrap.is-fullscreen .fs-content {
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+</script>
+
+{% if request.user.role == "professor" %}
+<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; padding:10px 16px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.2); border-radius:10px;">
+  <span style="font-size:0.85rem; font-weight:600; color:#854F0B;">Mod profesor — previzualizare lecție</span>
+  <a href="{% url 'upload_material' curs.id lectie.id %}" class="btn btn-primary" style="font-size:0.82rem; padding:6px 16px;">+ Adaugă material</a>
+</div>
+{% endif %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none; padding:0; margin:0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; color:var(--muted); font-size:0.875rem;">
+    <li><a href="{% url 'cursurile_mele' %}" style="color:var(--muted); text-decoration:none;">Cursurile mele</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--muted);">{{ curs.titlu }}</li>
+    <li aria-hidden="true">›</li>
+    <li aria-current="page" style="color:var(--text); font-weight:600;">{{ lectie.titlu }}</li>
+  </ol>
+</nav>
+
+<div class="a11y-bar" role="toolbar" aria-label="Opțiuni accesibilitate">
+  <span class="a11y-bar-label">Accesibilitate:</span>
+  <button class="a11y-btn" id="btn-tts" onclick="toggleTTS()" aria-pressed="false" aria-label="Ascultă conținutul lecției">🔊 Ascultă</button>
+  <div class="a11y-sep" aria-hidden="true"></div>
+  <button class="a11y-btn" onclick="schimbaFont(1)" aria-label="Mărește fontul">A+</button>
+  <button class="a11y-btn" onclick="schimbaFont(-1)" aria-label="Micșorează fontul">A-</button>
+  <div class="a11y-sep" aria-hidden="true"></div>
+  <button class="a11y-btn" id="btn-simplificat" onclick="toggleSimplificat()" aria-pressed="false" aria-label="Activează modul simplificat">Mod simplificat</button>
+  <div class="a11y-sep" aria-hidden="true"></div>
+  <button class="a11y-btn" id="btn-ruler" onclick="toggleReadingRuler()" aria-pressed="false" aria-label="Linie de focus">📏 Linie focus</button>
+<div class="a11y-sep" aria-hidden="true"></div>
+<button class="a11y-btn" id="btn-distrageri" onclick="toggleModDistrageri()" aria-pressed="false" aria-label="Mod fără distrageri">🔳 Fără distrageri</button>
+</div>
+
+<div id="lectie-grid" style="display:grid; grid-template-columns:260px 1fr; gap:24px; align-items:start;">
+
+  <aside aria-label="Lecțiile cursului" style="position:sticky; top:80px;">
+    <div class="card" style="padding:0; overflow:hidden;">
+      <div style="padding:16px 20px; border-bottom:1px solid var(--border);">
+        <h2 style="margin:0 0 8px; font-size:1rem;">{{ curs.titlu }}</h2>
+        <p id="progres-label" style="margin:0 0 4px; font-size:0.8rem; color:var(--muted);">Progres: {{ progres_procent }}%</p>
+        <div style="background:var(--border); border-radius:999px; height:6px;"
+             role="progressbar" aria-labelledby="progres-label"
+             aria-valuenow="{{ progres_procent }}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar-fill" style="--procent: {{ progres_procent }}%;"></div>
+        </div>
+      </div>
+      <ol style="list-style:none; padding:0; margin:0;">
+        {% for l in toate_lectiile %}
+        <li>
+          <a href="{% url 'lectie' curs.id l.id %}" class="lectie-nav-item {% if l.id == lectie.id %}lectie-activa{% endif %}">
+            {% if l.id in lectii_completate_ids %}
+              <span aria-label="Completată" style="color:#16a34a; font-size:1rem;">✓</span>
+            {% else %}
+              <span style="width:16px; height:16px; border-radius:50%; border:2px solid var(--border); display:inline-block; flex-shrink:0;"></span>
+            {% endif %}
+            <span style="font-size:0.9rem;">{{ l.titlu }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+    <div class="card" style="margin-top:16px; padding:0; overflow:hidden;">
+      <div style="padding:14px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+        <h3 style="margin:0; font-size:0.9rem; font-weight:700;">📝 Notițele mele</h3>
+        <button onclick="adaugaNotitaLibera()" class="btn" style="padding:6px 12px; font-size:0.75rem; min-height:32px;" aria-label="Adaugă notiță">+ Notiță</button>
+      </div>
+      <div id="panou-notite" style="max-height:320px; overflow-y:auto; padding:8px;">
+        <p id="notite-gol" style="font-size:0.8rem; color:var(--muted); text-align:center; padding:16px 8px; margin:0;">
+          Selectează text și evidențiază-l, sau adaugă o notiță liberă.
+        </p>
+      </div>
+    </div>
+  </aside>
+
+  <div style="min-width:0;">
+    <div class="card">
+      <h1 style="margin:0 0 20px; font-size:1.5rem;">{{ lectie.titlu }}</h1>
+      <div id="continut-lectie" style="color:var(--text); line-height:1.8;">{{ lectie.continut|linebreaks }}</div>
+
+      {% if materiale %}
+      <div style="margin-top: 24px;">
+        <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 12px;">Materiale lecție</h2>
+        {% for material in materiale %}
+        <div style="margin-bottom: 16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--bg); border:1px solid var(--border); border-radius:14px;" id="mat-header-{{ material.id }}">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div style="width:36px; height:36px; border-radius:8px; background:rgba(245,158,11,0.12); display:flex; align-items:center; justify-content:center; font-size:1.1rem;" aria-hidden="true">
+                {% if material.tip_fisier == "pdf" %}📄{% elif material.tip_fisier == "docx" %}📝{% elif material.tip_fisier == "xlsx" %}📊{% elif material.tip_fisier == "pptx" %}📋{% elif material.tip_fisier == "video" %}🎬{% else %}📎{% endif %}
+              </div>
+              <div>
+                <p style="font-size:0.9rem; font-weight:600; margin:0 0 2px;">{{ material.titlu }}</p>
+                <p style="font-size:0.75rem; color:var(--muted); margin:0; display:flex; gap:6px; align-items:center;">
+                  {{ material.get_tip_fisier_display }}
+                  {% if material.marime %} · {{ material.marime|filesizeformat }}{% endif %}
+                  {% if material.este_accesibilizat %}<span style="background:rgba(22,163,74,0.12); color:#166534; border-radius:6px; padding:1px 7px; font-size:0.7rem; font-weight:600;">♿ Accesibil</span>{% endif %}
+                </p>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+{% if material.tip_fisier == "pdf" or material.tip_fisier == "docx" or material.tip_fisier == "xlsx" or material.tip_fisier == "pptx" or material.tip_fisier == "youtube" or material.tip_fisier == "video" %}
+  <button onclick="toggleViewer('{{ material.id }}')"
+    class="btn mat-icon-btn"
+    aria-label="{% if material.tip_fisier == 'youtube' %}Redă{% else %}Vizualizează{% endif %} {{ material.titlu }}"
+    title="{% if material.tip_fisier == 'youtube' %}Redă{% else %}Vizualizează{% endif %}"
+    aria-expanded="false"
+    aria-controls="viewer-{{ material.id }}"
+    id="btn-toggle-{{ material.id }}">
+    {% if material.tip_fisier == "youtube" %}
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M10 8l6 4-6 4V8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    </svg>
+    {% else %}
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    {% endif %}
+  </button>
+{% endif %}
+  <button
+    class="btn mat-icon-btn"
+    aria-label="Pune o întrebare despre {{ material.titlu }}"
+    title="Pune o întrebare"
+    onclick="deschideIntrebareMaterial('{{ material.id }}', '{{ material.titlu|escapejs }}', {{ lectie.id }})">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M12 8v4M12 16h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+  </button>
+{% if material.tip_fisier == "youtube" %}
+  <a href="{{ material.url_youtube }}" target="_blank"
+    class="btn mat-icon-btn"
+    aria-label="Deschide pe YouTube: {{ material.titlu }}"
+    title="YouTube">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <path d="M10 9l6 3-6 3V9z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+      <rect x="2" y="4" width="20" height="16" rx="4" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+  </a>
+{% elif material.fisier %}
+  <a href="{{ material.fisier.url }}" download
+    class="btn mat-icon-btn"
+    aria-label="Descarcă {{ material.titlu }}"
+    title="Descarcă">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <path d="M12 3v13M7 11l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M5 20h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+  </a>
+{% endif %}
+</div>
+          </div>
+
+          {% if material.tip_fisier == "pdf" or material.tip_fisier == "docx" or material.tip_fisier == "xlsx" or material.tip_fisier == "pptx" %}
+          <div id="viewer-{{ material.id }}" class="file-viewer-wrap" style="display:none;" role="region" data-url="{{ material.fisier.url }}" data-type="{{ material.tip_fisier }}" aria-label="Vizualizator: {{ material.titlu }}">
+            <div class="viewer-tabs" role="tablist">
+              <button class="viewer-tab-btn activ" role="tab" id="tab-view-{{ material.id }}" aria-selected="true" aria-controls="panel-view-{{ material.id }}" onclick="switchTab('{{ material.id }}','view')">👁 Vizualizare</button>
+              {% if material.transcriere_text %}<button class="viewer-tab-btn" role="tab" id="tab-text-{{ material.id }}" aria-selected="false" aria-controls="panel-text-{{ material.id }}" onclick="switchTab('{{ material.id }}','text')">📝 Transcriere</button>{% endif %}
+              {% if material.versiune_audio %}<button class="viewer-tab-btn" role="tab" id="tab-audio-{{ material.id }}" aria-selected="false" aria-controls="panel-audio-{{ material.id }}" onclick="switchTab('{{ material.id }}','audio')">🔊 Audio</button>{% endif %}
+            </div>
+            <div id="panel-view-{{ material.id }}" class="viewer-tab-panel activ" role="tabpanel" aria-labelledby="tab-view-{{ material.id }}">
+              <div class="viewer-toolbar" role="toolbar" aria-label="Controale vizualizator">
+                <span class="viewer-title">{{ material.titlu }}</span>
+                {% if material.tip_fisier == "pdf" %}
+                <div class="viewer-toolbar-group">
+                  <button class="viewer-toolbar-btn" onclick="schimbaPage('{{ material.id }}',-1)" id="btn-prev-{{ material.id }}" aria-label="Pagina anterioară" disabled>‹</button>
+                  <span class="viewer-page-info" id="page-info-{{ material.id }}" aria-live="polite">1 / ?</span>
+                  <button class="viewer-toolbar-btn" onclick="schimbaPage('{{ material.id }}',1)" id="btn-next-{{ material.id }}" aria-label="Pagina următoare" disabled>›</button>
+                </div>
+                <div class="viewer-toolbar-sep" aria-hidden="true"></div>
+                {% endif %}
+                <div class="viewer-toolbar-group">
+<button class="viewer-toolbar-btn" onclick="schimbaZoom('{{ material.id }}',-0.25)" aria-label="Zoom out">−</button>
+                  <span class="viewer-zoom-display" id="zoom-info-{{ material.id }}">100%</span>                  <button class="viewer-toolbar-btn" onclick="schimbaZoom('{{ material.id }}',0.25)" aria-label="Zoom in">+</button>
+                </div>
+                <div class="viewer-toolbar-sep" aria-hidden="true"></div>
+                <div class="viewer-toolbar-group">
+                  {% if material.tip_fisier == "pdf" %}<button class="viewer-toolbar-btn" onclick="fitWidth('{{ material.id }}')" id="btn-fit-{{ material.id }}" aria-label="Potrivire lățime">⇔</button>{% endif %}
+              <button class="viewer-toolbar-btn" onclick="toggleHighContrast('{{ material.id }}')" id="btn-hc-{{ material.id }}" aria-pressed="false" aria-label="Contrast ridicat">◑</button>
+              <button class="viewer-toolbar-btn fs-topbar-btn" id="btn-fs-notite-{{ material.id }}" onclick="toggleFsSidebar('{{ material.id }}','left')" aria-label="Notițe">📝 Notițe</button>
+              <button class="viewer-toolbar-btn fs-topbar-btn" id="btn-fs-tools-{{ material.id }}" onclick="toggleFsSidebar('{{ material.id }}','right')" aria-label="Instrumente de accesibilitate și focus">⚙ Tools</button>
+              <button class="viewer-toolbar-btn" onclick="toggleFullscreen('{{ material.id }}')" aria-label="Ecran complet">⛶</button>
+                </div>
+              </div>
+
+              <div class="fs-layout">
+  <div class="fs-sidebar collapsed" id="fs-left-{{ material.id }}">
+    <div class="fs-sb-header">
+      <span>Notițe & Evidențieri</span>
+      <button class="fs-mini-btn" onclick="toggleFsSidebar('{{ material.id }}','left')" aria-label="Închide">×</button>
+    </div>
+    <div class="fs-sb-body">
+      <div class="fs-sb-section">
+        <div class="fs-sb-label">Notițele mele</div>
+        <div id="fs-panou-notite-{{ material.id }}">
+          <p style="font-size:0.8rem; color:var(--muted); text-align:center; padding:12px 0; margin:0;">Nicio notiță încă.</p>
+        </div>
+        <button onclick="adaugaNotitaLibera()" class="btn" style="width:100%; margin-top:8px; font-size:0.75rem; padding:5px 0;">+ Notiță liberă</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="fs-content">
+
+              {% if material.tip_fisier == "pdf" %}
+              <div class="viewer-canvas-area" id="canvas-area-{{ material.id }}" tabindex="0" aria-label="Conținut PDF." onkeydown="handleKey(event,'{{ material.id }}')">
+                <div class="viewer-loading" id="loading-{{ material.id }}"><div class="viewer-spinner"></div><span>Se încarcă...</span></div>
+                <div id="pdf-page-wrap-{{ material.id }}" class="pdf-page-wrap" style="display:none;">
+                  <canvas id="pdf-canvas-{{ material.id }}" style="display:block;"></canvas>
+                  <div id="pdf-text-layer-{{ material.id }}" class="pdf-text-layer"></div>
+                </div>
+              </div>
+              {% elif material.tip_fisier == "docx" %}
+              <div class="viewer-docx-area" id="docx-area-{{ material.id }}">
+                <div id="docx-content-{{ material.id }}" class="docx-viewer" aria-label="Conținut document {{ material.titlu }}">
+                  <p style="color:var(--muted); font-size:0.875rem; padding:24px;">Se încarcă...</p>
+                </div>
+              </div>
+              {% elif material.tip_fisier == "xlsx" %}
+              <div class="viewer-xlsx-area" id="xlsx-area-{{ material.id }}" tabindex="0" aria-label="Conținut Excel {{ material.titlu }}">
+                <div id="xlsx-content-{{ material.id }}" class="xlsx-viewer">
+                  <p style="color:var(--muted); font-size:0.875rem; padding:24px;">Se încarcă tabelul...</p>
+                </div>
+              </div>
+              {% elif material.tip_fisier == "pptx" %}
+              <div class="viewer-pptx-area" id="pptx-area-{{ material.id }}" tabindex="0" aria-label="Conținut PowerPoint {{ material.titlu }}">
+                <script type="application/json" id="pptx-raw-{{ material.id }}">"{{ material.transcriere_text|default_if_none:''|escapejs }}"</script>
+                <div id="pptx-content-{{ material.id }}" class="pptx-normal-viewer" tabindex="0" onkeydown="pptxHandleKey(event, '{{ material.id }}')">
+                  <div class="pptx-top-controls" aria-label="Navigare prezentare PowerPoint">
+                    <button type="button" class="pptx-nav-btn" id="pptx-prev-{{ material.id }}" onclick="pptxPrev('{{ material.id }}')">‹ Anterior</button>
+                    <span class="pptx-counter" id="pptx-counter-{{ material.id }}">Slide 1 / 1</span>
+                    <button type="button" class="pptx-nav-btn" id="pptx-next-{{ material.id }}" onclick="pptxNext('{{ material.id }}')">Următor ›</button>
+                  </div>
+                  <div class="pptx-stage">
+                    <article class="pptx-slide-card" id="pptx-slide-card-{{ material.id }}" aria-live="polite">
+                      <p class="pptx-slide-empty">Se încarcă prezentarea...</p>
+                    </article>
+                  </div>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+
+  <div class="fs-sidebar right collapsed" id="fs-right-{{ material.id }}">
+    <div class="fs-sb-header">
+      <span>Tools</span>
+      <button class="fs-mini-btn" onclick="toggleFsSidebar('{{ material.id }}','right')" aria-label="Închide">×</button>
+    </div>
+    <div class="fs-sb-body">
+      <div class="fs-sb-section">
+        <div class="fs-sb-label">Timer focus</div>
+        <div style="text-align:center; padding:8px 0;">
+          <div style="position:relative; width:100px; height:100px; margin:0 auto 10px;">
+            <svg viewBox="0 0 100 100" width="100" height="100" style="position:absolute; top:0; left:0; transform:rotate(-90deg);" aria-hidden="true">
+              <circle cx="50" cy="50" r="42" fill="none" stroke="var(--border)" stroke-width="6"/>
+              <circle id="fs-ring-{{ material.id }}" cx="50" cy="50" r="42" fill="none" stroke="#f59e0b" stroke-width="6" stroke-linecap="round"
+                stroke-dasharray="263.89" stroke-dashoffset="0" style="transition:stroke-dashoffset 1s linear, stroke .4s;"/>
+            </svg>
+            <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+              <span id="fs-timer-val-{{ material.id }}" style="font-size:1.3rem; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums;">25:00</span>
+              <span id="fs-timer-phase-{{ material.id }}" style="font-size:0.65rem; color:var(--muted);">focus</span>
+            </div>
+          </div>
+          <p id="fs-timer-status-{{ material.id }}" style="font-size:0.78rem; color:var(--muted); margin:0 0 10px;">Apasă Start.</p>
+          <div style="display:flex; gap:8px; justify-content:center;">
+            <button id="fs-btn-main-{{ material.id }}" onclick="fsTimerToggle('{{ material.id }}')"
+              style="display:inline-flex; align-items:center; justify-content:center; height:34px; padding:0 18px; border-radius:999px; border:none; background:#f59e0b; color:#111; font-weight:700; font-size:0.82rem; cursor:pointer;">Start</button>
+            <button onclick="fsTimerReset('{{ material.id }}')"
+              style="display:inline-flex; align-items:center; justify-content:center; height:34px; padding:0 14px; border-radius:999px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:0.82rem; font-weight:600; cursor:pointer;">Reset</button>
+          </div>
+          <div style="display:flex; gap:4px; justify-content:center; margin-top:10px;" id="fs-pom-dots-{{ material.id }}">
+            <span class="study-dot active"></span><span class="study-dot"></span><span class="study-dot"></span><span class="study-dot"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fs-sb-section">
+        <div class="fs-sb-label">Zoom & text</div>
+        <div class="fs-acc-row">
+          <span>Zoom</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button class="fs-mini-btn" onclick="schimbaZoom('{{ material.id }}',-0.25)" aria-label="Micșorează zoom-ul materialului">−</button>
+            <span id="fs-zoom-{{ material.id }}" style="font-size:0.78rem; min-width:36px; text-align:center;">100%</span>
+            <button class="fs-mini-btn" onclick="schimbaZoom('{{ material.id }}',0.25)" aria-label="Mărește zoom-ul materialului">+</button>
+          </div>
+        </div>
+        <div class="fs-acc-row">
+          <span>Text</span>
+          <div style="display:flex; gap:6px;">
+            <button class="fs-mini-btn" onclick="schimbaTextMaterial('{{ material.id }}', -1)" aria-label="Micșorează textul materialului">A−</button>
+<button class="fs-mini-btn" onclick="schimbaTextMaterial('{{ material.id }}', 1)" aria-label="Mărește textul materialului">A+</button>
+        </div>
+      </div>
+
+<div class="fs-sb-section">
+  <div class="fs-sb-label">Accesibilitate</div>
+  <div class="fs-acc-row">
+    <span>Contrast ridicat</span>
+    <button class="fs-toggle" id="fs-hc-{{ material.id }}" onclick="fstoggleHC('{{ material.id }}')" aria-pressed="false" aria-label="Activează sau dezactivează contrastul ridicat pentru material"></button>
+  </div>
+  <div class="fs-acc-row">
+    <span>Citire cu voce</span>
+    <button class="fs-toggle" id="fs-tts-{{ material.id }}" onclick="fstoggleTTS('{{ material.id }}')" aria-pressed="false" aria-label="Activează sau dezactivează citirea cu voce"></button>
+  </div>
+  <div class="fs-acc-row">
+    <span>Linie focus</span>
+    <button class="fs-toggle" id="fs-ruler-{{ material.id }}" onclick="toggleReadingRuler()" aria-pressed="false" aria-label="Activează sau dezactivează linia de focus"></button>
+  </div>
+</div>
+
+      <div class="fs-sb-section">
+        <div class="fs-sb-label">Progres lecție</div>
+        <div class="fs-progres-bar">
+          <div class="fs-progres-fill" style="width:{{ progres_procent }}%;"></div>
+        </div>
+        <span style="font-size:0.75rem; color:var(--muted);">{{ progres_procent }}% completat</span>
+      </div>
+    </div>
+  </div>
+</div><!-- /fs-layout -->
+</div><!-- /panel-view -->
+
+            {% if material.transcriere_text %}
+            <div id="panel-text-{{ material.id }}" class="viewer-tab-panel" role="tabpanel" aria-labelledby="tab-text-{{ material.id }}">
+              <div class="transcriere-text-area"><p style="font-size:0.75rem; color:var(--muted); margin-bottom:12px; font-style:italic;">Text extras automat.</p>{{ material.transcriere_text|linebreaks }}</div>
+            </div>
+            {% endif %}
+            {% if material.versiune_audio %}
+            <div id="panel-audio-{{ material.id }}" class="viewer-tab-panel" role="tabpanel" aria-labelledby="tab-audio-{{ material.id }}">
+              <div class="audio-player-area"><p style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">Versiune audio:</p><audio controls aria-label="Audio: {{ material.titlu }}" preload="metadata" style="width:100%;"><source src="{{ material.versiune_audio.url }}"></audio></div>
+            </div>
+            {% endif %}
+          </div>
+          {% endif %}
+
+<div id="q-form-mat-{{ material.id }}" 
+     style="display:none; border-top:1px solid var(--border); padding:16px 18px; background:var(--bg);"
+     role="region" aria-label="Formular întrebare despre {{ material.titlu }}">
+  <p style="font-size:0.82rem; font-weight:600; margin:0 0 4px; color:var(--text);">Întrebare despre</p>
+  <p style="font-size:0.78rem; color:var(--muted); margin:0 0 12px; padding:6px 10px; background:var(--card); border-radius:6px; border-left:2px solid #f59e0b;">{{ material.titlu }}</p>
+  <textarea id="q-text-mat-{{ material.id }}" rows="3"
+    placeholder="Scrie întrebarea ta pentru profesor..."
+    aria-label="Textul întrebării despre {{ material.titlu }}"
+    style="width:100%; border:1px solid var(--border); border-radius:8px; padding:10px;
+           font-size:0.875rem; font-family:inherit; color:var(--text); background:var(--card);
+           resize:none; line-height:1.5;"></textarea>
+  <p id="q-err-mat-{{ material.id }}" style="display:none; color:#dc2626; font-size:0.78rem; margin:4px 0 0;"></p>
+  <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px;">
+    <button onclick="inchideQMaterial('{{ material.id }}')" 
+            class="btn" style="padding:6px 16px; font-size:0.82rem;">Anulează</button>
+    <button onclick="trimiteQMaterial('{{ material.id }}', {{ lectie.id }})"
+            class="btn btn-primary" style="padding:6px 16px; font-size:0.82rem;">Trimite</button>
+  </div>
+ <div id="q-list-mat-{{ material.id }}" style="margin-top:14px;"></div>
+</div>
+
+{% if material.tip_fisier == "youtube" %}
+<div id="viewer-{{ material.id }}"
+     style="display:none; border:1px solid var(--border); border-top:none; border-radius:0 0 14px 14px; overflow:hidden; background:#000;">
+  <div style="position:relative; padding-bottom:56.25%; height:0; overflow:hidden;">
+<div id="yt-player-{{ material.id }}"
+         data-yt-url="{{ material.url_youtube }}"
+         {% if material.fisier_subtitrare %}data-vtt-url="{{ material.fisier_subtitrare.url }}"{% endif %}
+         style="position:absolute; top:0; left:0; width:100%; height:100%;">
+    </div>
+    {% if material.fisier_subtitrare %}
+    <div id="yt-sub-overlay-{{ material.id }}"
+         style="position:absolute; bottom:48px; left:0; right:0; text-align:center; pointer-events:none; z-index:10; padding:0 8%;">
+      <span id="yt-sub-text-{{ material.id }}"
+            style="display:none; background:rgba(0,0,0,0.82); color:#fff; padding:5px 12px; border-radius:4px; font-size:0.92rem; line-height:1.5;">
+      </span>
+    </div>
+    {% endif %}
+  </div>
+  <div style="padding:8px 16px; background:var(--card); border-top:1px solid var(--border); display:flex; justify-content:flex-end;">
+    <a href="{{ material.url_youtube }}" target="_blank"
+       style="font-size:0.78rem; color:var(--muted); text-decoration:none;">
+      Deschide pe YouTube ↗
+    </a>
+  </div>
+</div>
+{% endif %}
+
+{% if material.tip_fisier == "video" %}
+<div id="viewer-{{ material.id }}"
+     style="display:none; border:1px solid var(--border); border-top:none; border-radius:0 0 14px 14px; background:#000;">
+  <video id="video-{{ material.id }}"
+         style="width:100%; display:block; aspect-ratio:16/9; background:#000;"
+         aria-label="Video: {{ material.titlu }}"
+         preload="metadata">
+    <source src="{{ material.fisier.url }}" type="video/mp4">
+    {% if material.fisier_subtitrare %}
+    <track kind="subtitles" src="{{ material.fisier_subtitrare.url }}" srclang="ro" label="Română" default>
+    {% endif %}
+    Browserul tău nu suportă redarea video.
+  </video>
+  <div style="background:#111; padding:10px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+    <button type="button" onclick="videoTogglePlay('{{ material.id }}')" id="video-btn-play-{{ material.id }}"
+            style="background:none; border:none; color:#fff; cursor:pointer; font-size:1.1rem; width:32px;"
+            aria-label="Play/Pauză">▶</button>
+    <button type="button" onclick="videoSeek('{{ material.id }}', -10)"
+            style="background:none; border:none; color:#fff; cursor:pointer; font-size:0.8rem; white-space:nowrap;"
+            aria-label="Înapoi 10 secunde">−10s</button>
+    <div style="flex:1; min-width:120px; position:relative; height:6px; background:#444; border-radius:3px; cursor:pointer;"
+         onclick="videoSeekClick(event, '{{ material.id }}')"
+         onkeydown="videoSeekKey(event, '{{ material.id }}')"
+         tabindex="0"
+         id="video-bar-{{ material.id }}" role="slider" aria-label="Progres video"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="video-progress-{{ material.id }}"
+           style="height:6px; background:#f59e0b; border-radius:3px; width:0%; pointer-events:none;"></div>
+    </div>
+    <button type="button" onclick="videoSeek('{{ material.id }}', 10)"
+            style="background:none; border:none; color:#fff; cursor:pointer; font-size:0.8rem; white-space:nowrap;"
+            aria-label="Înainte 10 secunde">+10s</button>
+    <span id="video-time-{{ material.id }}" style="color:#aaa; font-size:0.75rem; white-space:nowrap; font-variant-numeric:tabular-nums;">0:00 / 0:00</span>
+    <button type="button" onclick="videoFullscreen('{{ material.id }}')"
+            style="background:none; border:1px solid #555; border-radius:6px; color:#fff; cursor:pointer; font-size:0.78rem; padding:3px 10px; margin-left:auto;"
+            aria-label="Ecran complet">⛶ Fullscreen</button>
+  </div>
+</div>
+{% endif %}
+    </div>
+{% endfor %}
+      </div>
+      {% endif %}
+    {% if lectie.id not in lectii_completate_ids %}
+    <form method="post" style="margin-top:16px;">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="completeaza">
+      <button type="submit" class="btn btn-primary" style="width:100%;">✓ Marchează lecția ca finalizată</button>
+    </form>
+    {% else %}
+    <div class="card" style="margin-top:16px; text-align:center; color:#166534; font-weight:700;">✓ Lecție finalizată</div>
+    {% endif %}
+
+<div style="display:flex; justify-content:space-between; margin-top:20px; gap:12px;">
+      {% if lectie_anterioara %}
+      <a href="{% url 'lectie' curs.id lectie_anterioara.id %}" class="btn"
+         style="flex:1; text-align:center; padding:12px 16px; border-radius:14px; font-weight:600; font-size:0.875rem;">
+        ← {{ lectie_anterioara.titlu }}
+      </a>
+      {% else %}<div style="flex:1;"></div>{% endif %}
+      {% if lectie_urmatoare %}
+      <a href="{% url 'lectie' curs.id lectie_urmatoare.id %}" class="btn btn-primary"
+         style="flex:1; text-align:center; padding:12px 16px; border-radius:14px; font-weight:600; font-size:0.875rem;">
+        {{ lectie_urmatoare.titlu }} →
+      </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  window.initVideo = function(id) {
+    var vid = document.getElementById('video-' + id);
+    if (!vid) return;
+    if (vid._initDone) return;
+    vid._initDone = true;
+    if (vid.readyState < 1) vid.load();
+    vid.addEventListener('timeupdate', function() {
+      var pct = vid.duration ? (vid.currentTime / vid.duration * 100) : 0;
+      var bar = document.getElementById('video-progress-' + id);
+      if (bar) bar.style.width = pct + '%';
+      var barEl = document.getElementById('video-bar-' + id);
+      if (barEl) barEl.setAttribute('aria-valuenow', Math.round(pct));
+      var timeEl = document.getElementById('video-time-' + id);
+      if (timeEl) timeEl.textContent = fmt(vid.currentTime) + ' / ' + fmt(vid.duration || 0);
+      // sincronizeaza zoom video
+      var vidZ = document.getElementById('video-zoom-' + id);
+      if (vidZ && !vidZ.paused) vidZ.currentTime = vid.currentTime;
+    });
+    vid.addEventListener('play', function() {
+      var btn = document.getElementById('video-btn-play-' + id);
+      if (btn) btn.textContent = '⏸';
+    });
+    vid.addEventListener('pause', function() {
+      var btn = document.getElementById('video-btn-play-' + id);
+      if (btn) btn.textContent = '▶';
+    });
+  }
+  function fmt(s) {
+    s = Math.floor(s || 0);
+    return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+  }
+  window.videoTogglePlay = function(id) {
+    var vid = document.getElementById('video-' + id);
+    if (!vid) return;
+    initVideo(id);
+    vid.paused ? vid.play() : vid.pause();
+  };
+window.videoSeek = function(id, sec) {
+    var vid = document.getElementById('video-' + id);
+    if (!vid) return;
+    initVideo(id);
+    var doSeek = function() {
+      vid.currentTime = Math.max(0, Math.min(vid.duration, vid.currentTime + sec));
+    };
+    if (!vid.duration || isNaN(vid.duration)) {
+      vid.addEventListener('loadedmetadata', doSeek, { once: true });
+      if (vid.readyState === 0) vid.load();
+    } else {
+      doSeek();
+    }
+  };
+  window.videoFullscreen = function(id) {
+    var vid = document.getElementById('video-' + id);
+    if (!vid) return;
+    if (vid.requestFullscreen) vid.requestFullscreen();
+    else if (vid.webkitRequestFullscreen) vid.webkitRequestFullscreen();
+    else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen();
+  };
+  
+  window.videoSeekClick = function(e, id) {
+    var vid = document.getElementById('video-' + id);
+    var bar = document.getElementById('video-bar-' + id);
+    if (!vid || !bar) return;
+    initVideo(id);
+    var rect = bar.getBoundingClientRect();
+    var pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    if (vid.duration && !isNaN(vid.duration)) {
+      vid.currentTime = pct * vid.duration;
+    } else {
+      vid.addEventListener('loadedmetadata', function() {
+        vid.currentTime = pct * vid.duration;
+      }, { once: true });
+    }
+  };
+
+  window.videoSeekKey = function(e, id) {
+    var vid = document.getElementById('video-' + id);
+    if (!vid) return;
+    initVideo(id);
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      window.videoSeek(id, -5);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      window.videoSeek(id, 5);
+    } else if ((e.key === 'Home' || e.key === 'End') && vid.duration && !isNaN(vid.duration)) {
+      e.preventDefault();
+      vid.currentTime = e.key === 'Home' ? 0 : vid.duration;
+    }
+  };
+  
+})();
+</script>
+<script>
+const VS = {};
+let ttsActiv = false, utterance = null, fontDelta = 0;
+const STUDY = {};
+
+function viewerIdFromElement(el) {
+  const viewer = el ? el.closest('[id^="viewer-"]') : null;
+  return viewer ? viewer.id.replace('viewer-', '') : null;
+}
+
+function sursaBaza(sursa) {
+  return String(sursa || '').split(':')[0];
+}
+
+function sursaMaterialId(sursa) {
+  const parts = String(sursa || '').split(':');
+  return parts.length > 1 ? parts[1] : null;
+}
+
+function sursaPentruSelectie(source, container) {
+  if (source === 'pdf' || source === 'docx' || source === 'pptx') {
+    const matId = viewerIdFromElement(container);
+    return matId ? (source + ':' + matId) : source;
+  }
+  return source;
+}
+
+function highlightEstePentruMaterial(h, materialId, includeLegacy = true) {
+  const viewer = document.getElementById('viewer-' + materialId);
+  if (!viewer) return false;
+  const tip = viewer.dataset.type;
+  const sursa = String(h.sursa || 'lectie');
+  const baza = sursaBaza(sursa);
+  const matDinSursa = sursaMaterialId(sursa);
+
+  if (matDinSursa) {
+    return matDinSursa === String(materialId) && baza === tip;
+  }
+
+  // Compatibilitate pentru notițele vechi, salvate înainte să memorăm materialul exact.
+  return includeLegacy && baza === tip;
+}
+
+function highlightEsteDinLectie(h) {
+  const baza = sursaBaza(h.sursa || 'lectie');
+  return !h.sursa || baza === 'lectie' || baza === 'transcriere';
+}
+
+function toggleViewer(id) {
+
+const ytContainer = document.getElementById('yt-player-' + id);
+  if (ytContainer && !ytContainer.dataset.initialized) {
+    ytContainer.dataset.initialized = 'true';
+    inicializeazaYTPlayer(id, ytContainer.dataset.ytUrl);
+  }
+  const viewer = document.getElementById('viewer-' + id);
+  const btn = document.getElementById('btn-toggle-' + id);
+  const header = document.getElementById('mat-header-' + id);
+  if (!viewer) return;
+
+  const opening = viewer.style.display === 'none';
+  viewer.style.display = opening ? 'block' : 'none';
+
+if (btn) {
+    btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    btn.classList.toggle('activ', opening);
+    btn.setAttribute('title', opening ? 'Închide' : 'Vizualizează');
+    btn.setAttribute('aria-label', opening ? 'Închide ' + btn.getAttribute('aria-label').replace('Vizualizează ','') : 'Vizualizează ' + btn.getAttribute('aria-label').replace('Închide ',''));
+  }
+
+  if (header) {
+    header.style.borderRadius = opening ? '14px 14px 0 0' : '14px';
+  }
+
+  const url = viewer.dataset.url;
+  const type = viewer.dataset.type;
+
+  if (!opening) return;
+
+  if (type === 'video') {
+    var vid = document.getElementById('video-' + id);
+    if (vid) window.initVideo(id);
+    return;
+  }
+
+  if (!VS[id]) {
+    if (type === 'pdf') {
+      VS[id] = { scale: 1.5, page: 1, total: 1, pdf: null, fitMode: true };
+      if (window.pdfjsLib) {
+        pdfjsLib.getDocument(url).promise.then(pdf => {
+          VS[id].pdf = pdf;
+          VS[id].total = pdf.numPages;
+          const p = document.getElementById('btn-prev-' + id);
+          const n = document.getElementById('btn-next-' + id);
+          if (p) p.disabled = false;
+          if (n) n.disabled = false;
+          renderPDF(id);
+        }).catch(() => {
+          const l = document.getElementById('loading-' + id);
+          if (l) l.innerHTML = '<span style="color:#f87171">Eroare PDF.</span>';
+        });
+      }
+    } else if (type === 'docx') {
+      VS[id] = { docxUrl: url, docxLoaded: false };
+      loadDOCX(id);
+    } else if (type === 'xlsx') {
+      VS[id] = { xlsxUrl: url, xlsxLoaded: false, xlsxZoom: 1 };
+      loadXLSX(id);
+    } else if (type === 'pptx') {
+      VS[id] = { pptxLoaded: false, pptxZoom: 1, pptxSlide: 0, pptxSlides: [] };
+      initPPTXViewer(id);
+    }
+  } else {
+    if (VS[id].pdf) renderPDF(id);
+    if (VS[id].docxUrl && !VS[id].docxLoaded) loadDOCX(id);
+    if (VS[id].xlsxUrl && !VS[id].xlsxLoaded) loadXLSX(id);
+    if (type === 'pptx' && !VS[id].pptxLoaded) initPPTXViewer(id);
+  }
+
+  setTimeout(() => {
+    const ca = document.getElementById('canvas-area-' + id);
+    if (ca) ca.focus();
+  }, 150);
+}
+
+function pptxDecodeRaw(id) {
+  const el = document.getElementById('pptx-raw-' + id);
+  if (!el) return '';
+  const raw = (el.textContent || '').trim();
+  if (!raw) return '';
+  try { return JSON.parse(raw); }
+  catch (e) { return raw.replace(/^"|"$/g, ''); }
+}
+
+function pptxParseSlides(text) {
+  text = String(text || '').replace(/\r/g, '').replace(/\u00a0/g, ' ').trim();
+  if (!text) return [];
+
+  let parts = text.split(/(?=^\s*Slide\s+\d+\s*$)/gmi).map(p => p.trim()).filter(Boolean);
+  if (!parts.length) parts = [text];
+
+  return parts.map((part, idx) => {
+    let lines = part.split('\n').map(l => l.trim()).filter(Boolean);
+    let label = 'Slide ' + (idx + 1);
+    if (lines.length && /^Slide\s+\d+$/i.test(lines[0])) {
+      label = lines.shift();
+    }
+
+    let title = lines.shift() || label;
+    let bullets = lines;
+    if (bullets.length === 1 && bullets[0].includes('. ')) {
+      bullets = bullets[0].split(/\.\s+/).map(x => x.trim()).filter(Boolean).map((x, i, arr) => {
+        if (i < arr.length - 1 && !/[.!?]$/.test(x)) return x + '.';
+        return x;
+      });
+    }
+    return { label, title, bullets };
+  });
+}
+
+
+function initPPTXViewer(id) {
+  const s = VS[id] || (VS[id] = {});
+  if (s.pptxLoaded) return;
+  const text = pptxDecodeRaw(id);
+  s.pptxSlides = pptxParseSlides(text);
+  s.pptxSlide = 0;
+  s.pptxZoom = s.pptxZoom || 1;
+  s.pptxTextScale = s.pptxTextScale || Math.max(0.75, Math.min(1.5, (16 + fontDelta) / 16));
+  s.pptxLoaded = true;
+  cleanupPPTXWhitespace(id);
+  renderPPTXSlide(id);
+}
+
+function renderPPTXSlide(id) {
+  const s = VS[id];
+  cleanupPPTXWhitespace(id);
+
+  const card = document.getElementById('pptx-slide-card-' + id);
+  const counter = document.getElementById('pptx-counter-' + id);
+  const prev = document.getElementById('pptx-prev-' + id);
+  const next = document.getElementById('pptx-next-' + id);
+  if (!s || !card) return;
+
+  const slides = s.pptxSlides || [];
+  if (!slides.length) {
+    card.innerHTML = '<p class="pptx-slide-empty">Prezentarea poate fi descărcată. Nu există transcriere pentru afișarea slide-urilor.</p>';
+    if (counter) counter.textContent = 'Slide 0 / 0';
+    if (prev) prev.disabled = true;
+    if (next) next.disabled = true;
+    updatePPTXVisuals(id);
+    return;
+  }
+
+  s.pptxSlide = Math.max(0, Math.min(s.pptxSlide || 0, slides.length - 1));
+  const slide = slides[s.pptxSlide];
+  let html = '<div class="pptx-slide-label">' + escapeHtml(slide.label) + '</div>';
+  html += '<h2>' + escapeHtml(slide.title) + '</h2>';
+  if (slide.bullets && slide.bullets.length) {
+    html += '<ul>' + slide.bullets.map(b => '<li>' + escapeHtml(b) + '</li>').join('') + '</ul>';
+  }
+  card.innerHTML = html;
+  updatePPTXVisuals(id);
+
+  if (counter) counter.textContent = 'Slide ' + (s.pptxSlide + 1) + ' / ' + slides.length;
+  if (prev) prev.disabled = s.pptxSlide <= 0;
+  if (next) next.disabled = s.pptxSlide >= slides.length - 1;
+}
+
+function pptxPrev(id) {
+  const s = VS[id];
+  if (!s) return;
+  s.pptxSlide = Math.max(0, (s.pptxSlide || 0) - 1);
+  renderPPTXSlide(id);
+}
+
+function pptxNext(id) {
+  const s = VS[id];
+  if (!s) return;
+  s.pptxSlide = Math.min((s.pptxSlides || []).length - 1, (s.pptxSlide || 0) + 1);
+  renderPPTXSlide(id);
+}
+
+function pptxHandleKey(e, id) {
+  if (e.key === 'ArrowLeft') { e.preventDefault(); pptxPrev(id); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); pptxNext(id); }
+}
+
+function renderPDF(id) {
+  const s = VS[id]; if (!s || !s.pdf) return;
+  const canvas = document.getElementById('pdf-canvas-' + id);
+  const loading = document.getElementById('loading-' + id);
+  const canvasArea = document.getElementById('canvas-area-' + id);
+  const pageWrap = document.getElementById('pdf-page-wrap-' + id);
+  const textLayer = document.getElementById('pdf-text-layer-' + id);
+  if (!canvas) return;
+  if (loading) loading.style.display = 'flex';
+  s.pdf.getPage(s.page).then(page => {
+    let sc = s.scale;
+    if (s.fitMode && canvasArea) { sc = (canvasArea.clientWidth - 40) / page.getViewport({ scale: 1 }).width; s.scale = sc; }
+    const vp = page.getViewport({ scale: sc });
+    const ctx = canvas.getContext('2d');
+    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+    canvas.style.width = vp.width + 'px'; canvas.style.height = vp.height + 'px';
+    if (pageWrap) { pageWrap.style.display = 'inline-block'; pageWrap.style.width = vp.width + 'px'; pageWrap.style.height = vp.height + 'px'; }
+    if (textLayer) { textLayer.innerHTML = ''; textLayer.style.width = vp.width + 'px'; textLayer.style.height = vp.height + 'px'; }
+    page.render({ canvasContext: ctx, viewport: vp }).promise
+      .then(() => page.getTextContent())
+      .then(tc => {
+        if (!textLayer || !window.pdfjsLib?.renderTextLayer) return;
+        const task = pdfjsLib.renderTextLayer({ textContent: tc, textContentSource: tc, container: textLayer, viewport: vp, textDivs: [] });
+        return task?.promise || task;
+      })
+      .then(() => {
+        if (loading) loading.style.display = 'none';
+        setPageInfo(id); setNavBtns(id); setZoomDisplay(id);
+        fetch('/highlight/' + LECTIE_ID + '/').then(r => r.json()).then(data => reaplicaHighlightsPDF(id, data.highlights));
+      })
+      .catch(() => { if (loading) { loading.style.display = 'flex'; loading.innerHTML = '<span style="color:#f87171">Eroare.</span>'; } });
+  });
+}
+
+function setPageInfo(id) { const s = VS[id]; if (!s) return; const el = document.getElementById('page-info-' + id); if (el) el.textContent = s.page + ' / ' + s.total; }
+function setNavBtns(id) { const s = VS[id]; if (!s) return; const p = document.getElementById('btn-prev-' + id), n = document.getElementById('btn-next-' + id); if (p) p.disabled = s.page <= 1; if (n) n.disabled = s.page >= s.total; }
+function setZoomDisplay(id) {
+  const s = VS[id];
+  if (!s) return;
+
+  const type = getViewerType(id);
+  let zoomValue = s.zoom || 1;
+
+  if (type === 'pdf' && s.scale) {
+    zoomValue = s.scale / 1.5;
+  }
+
+  updateZoomLabels(id, zoomValue);
+}
+function schimbaPage(id, delta) { const s = VS[id]; if (!s || !s.pdf) return; const np = s.page + delta; if (np >= 1 && np <= s.total) { s.page = np; renderPDF(id); } }
+
+function clampVal(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function getViewerType(id) {
+  const viewer = document.getElementById('viewer-' + id);
+  return viewer ? viewer.dataset.type : '';
+}
+
+function ensureViewerState(id) {
+  if (!VS[id]) VS[id] = {};
+  if (!VS[id].zoom) VS[id].zoom = 1;
+  if (!VS[id].textZoom) VS[id].textZoom = 1;
+  return VS[id];
+}
+
+function updateZoomLabels(id, value) {
+  const txt = Math.round(value * 100) + '%';
+
+  const zd = document.getElementById('zoom-info-' + id);
+  if (zd) zd.textContent = txt;
+
+  const zdFs = document.getElementById('fs-zoom-' + id);
+  if (zdFs) zdFs.textContent = txt;
+}
+
+function applyMaterialVisuals(id) {
+  const s = ensureViewerState(id);
+  const type = getViewerType(id);
+
+  const zoom = clampVal(s.zoom || 1, 0.5, 3);
+  const textZoom = clampVal(s.textZoom || 1, 0.7, 1.8);
+
+  if (type === 'docx') {
+    const v = document.getElementById('docx-content-' + id);
+    const area = document.getElementById('docx-area-' + id);
+
+    if (v) {
+      v.style.fontSize = Math.round(16 * zoom * textZoom) + 'px';
+      v.style.lineHeight = '1.8';
+      v.style.maxWidth = '980px';
+      v.style.margin = '0 auto';
+    }
+
+    if (area) {
+      area.style.overflow = 'auto';
+    }
+
+    updateZoomLabels(id, zoom);
+    return;
+  }
+
+  if (type === 'xlsx') {
+    const v = document.getElementById('xlsx-content-' + id);
+    const area = document.getElementById('xlsx-area-' + id);
+
+    if (v) {
+      v.style.fontSize = Math.round(14 * zoom * textZoom) + 'px';
+      v.style.lineHeight = '1.55';
+    }
+
+    if (area) {
+      area.style.overflow = 'auto';
+    }
+
+    updateZoomLabels(id, zoom);
+    return;
+  }
+
+  if (type === 'pptx') {
+    s.pptxZoom = zoom;
+    s.pptxTextScale = textZoom;
+    updatePPTXVisuals(id);
+    updateZoomLabels(id, zoom);
+    return;
+  }
+
+  updateZoomLabels(id, zoom);
+}
+
+
+function fitWidth(id) { const s = VS[id]; if (!s) return; s.fitMode = !s.fitMode; const b = document.getElementById('btn-fit-' + id); if (b) b.classList.toggle('activ', s.fitMode); if (s.pdf) renderPDF(id); }
+
+function loadDOCX(id) {
+  const s = VS[id]; if (!s || s.docxLoaded) return;
+  s.docxLoaded = true;
+  const container = document.getElementById('docx-content-' + id);
+  if (!container || !window.mammoth) return;
+  fetch(s.docxUrl)
+    .then(r => r.arrayBuffer())
+    .then(buf => mammoth.convertToHtml({ arrayBuffer: buf }))
+    .then(res => {
+      container.innerHTML = res.value || '<p>Document gol.</p>';
+      fetch('/highlight/' + LECTIE_ID + '/')
+        .then(r => r.json())
+        .then(data => {
+          const docxHighlights = data.highlights.filter(h => highlightEstePentruMaterial(h, id));
+          reaplicaHighlightsIn(container, docxHighlights);
+        });
+    })
+    .catch(() => {
+      container.innerHTML = '<p style="color:var(--muted);padding:24px">Nu s-a putut încărca.</p>';
+    });
+}
+
+
+function toggleFullscreen(id) {
+  const wrap = document.getElementById('viewer-' + id); if (!wrap) return;
+  if (!document.fullscreenElement) {
+    wrap.style.filter = document.documentElement.style.filter;
+    wrap.requestFullscreen?.().then(() => ajusteazaFullscreen(id)).catch(() => {});
+  }
+  else {
+    document.exitFullscreen?.();
+    wrap.style.filter = '';
+  }
+}
+
+
+function ajusteazaFullscreen(id) {
+  const wrap = document.getElementById('viewer-' + id);
+  if (!wrap) return;
+  const tabs = wrap.querySelector('.viewer-tabs');
+  const toolbar = wrap.querySelector('.viewer-toolbar');
+  const tabsH = tabs ? tabs.getBoundingClientRect().height : 0;
+  const toolbarH = toolbar ? toolbar.getBoundingClientRect().height : 0;
+  const disponibil = window.innerHeight - tabsH - toolbarH;
+  const fsLayout = wrap.querySelector('.fs-layout');
+  if (fsLayout) {
+    fsLayout.style.height = disponibil + 'px';
+    fsLayout.style.maxHeight = disponibil + 'px';
+  }
+
+  const ca = document.getElementById('canvas-area-' + id);
+  if (ca) { ca.style.height = ''; ca.style.maxHeight = ''; ca.style.overflowY = ''; }
+
+  const da = document.getElementById('docx-area-' + id);
+  if (da) { da.style.height = ''; da.style.maxHeight = ''; da.style.overflowY = ''; }
+  const xa = document.getElementById('xlsx-area-' + id);
+  if (xa) { xa.style.height = ''; xa.style.maxHeight = ''; xa.style.overflowY = ''; }
+  const pa = document.getElementById('pptx-area-' + id);
+  if (pa) {
+    if (wrap.dataset.type === 'pptx') {
+      pa.style.height = disponibil + 'px';
+      pa.style.maxHeight = disponibil + 'px';
+      pa.style.overflowY = 'auto';
+      pa.style.overflowX = 'auto';
+    } else {
+      pa.style.height = '';
+      pa.style.maxHeight = '';
+      pa.style.overflowY = '';
+    }
+}
+  const popover = document.getElementById('hl-popover');
+  if (popover) wrap.appendChild(popover);
+const modalNotita = document.getElementById('notita-modal');
+if (modalNotita) wrap.appendChild(modalNotita);
+const modalConf = document.getElementById('modal-confirmare');
+if (modalConf) wrap.appendChild(modalConf);
+
+const ruler = document.getElementById('reading-ruler');
+if (ruler) wrap.appendChild(ruler);
+
+}
+
+function handleKey(e, id) {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); schimbaPage(id, 1); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); schimbaPage(id, -1); }
+  if (e.key === '+' || e.key === '=') schimbaZoom(id, 0.25);
+  if (e.key === '-') schimbaZoom(id, -0.25);
+}
+
+function switchTab(id, tab) {
+  window.__ttsMaterialCurent = String(id);
+
+  ['view', 'text', 'audio'].forEach(t => {
+    const btn = document.getElementById('tab-' + t + '-' + id);
+    const panel = document.getElementById('panel-' + t + '-' + id);
+    const activ = t === tab;
+
+    if (btn) {
+      btn.classList.toggle('activ', activ);
+      btn.setAttribute('aria-selected', activ ? 'true' : 'false');
+    }
+
+    if (panel) {
+      panel.classList.toggle('activ', activ);
+      panel.hidden = !activ;
+      panel.style.display = activ ? 'block' : 'none';
+
+      if (activ) {
+        panel.style.height = 'auto';
+        panel.style.minHeight = tab === 'text' ? '120px' : '0';
+        panel.style.maxHeight = 'none';
+        panel.style.overflow = tab === 'text' ? 'visible' : '';
+      }
+    }
+  });
+
+  if (tab === 'text') {
+    const panelText = document.getElementById('panel-text-' + id);
+    const zonaText = panelText ? panelText.querySelector('.transcriere-text-area') : null;
+
+    if (panelText) {
+      panelText.style.display = 'block';
+      panelText.style.visibility = 'visible';
+      panelText.style.opacity = '1';
+      panelText.style.height = 'auto';
+      panelText.style.minHeight = '120px';
+      panelText.style.overflow = 'visible';
+      panelText.hidden = false;
+    }
+
+    if (zonaText) {
+      zonaText.style.display = 'block';
+      zonaText.style.visibility = 'visible';
+      zonaText.style.opacity = '1';
+      zonaText.style.height = 'auto';
+      zonaText.style.maxHeight = document.fullscreenElement ? 'none' : '460px';
+      zonaText.style.overflowY = 'auto';
+      zonaText.style.padding = '22px 28px';
+      zonaText.style.lineHeight = '1.8';
+      zonaText.style.background = 'var(--card)';
+      zonaText.style.color = 'var(--text)';
+    }
+  }
+}
+
+function toggleTTS() {
+  const btn = document.getElementById('btn-tts'), continut = document.getElementById('continut-lectie');
+  let extra = '';
+  document.querySelectorAll('[id^="docx-content-"]').forEach(d => {
+    const t = (d.innerText || '').trim();
+    if (t && t !== 'Se încarcă...') extra += ' ' + t;
+  });
+  document.querySelectorAll('[id^="pdf-text-layer-"]').forEach(layer => {
+    const wrap = layer.closest('.file-viewer-wrap');
+    if (wrap && wrap.querySelector('.viewer-tab-panel.activ')) {
+      const txt = Array.from(layer.querySelectorAll('span')).map(s => s.textContent).join(' ');
+      if (txt.trim()) extra += ' ' + txt;
+    }
+  });
+  document.querySelectorAll('[id^="xlsx-content-"]').forEach(x => {
+    const t = (x.innerText || '').trim();
+    if (t && !t.includes('Biblioteca Excel nu s-a încărcat') && !t.includes('nu a putut fi previzualizat')) {
+      extra += ' ' + t;
+    }
+  });
+  document.querySelectorAll('[id^="pptx-content-"]').forEach(ppt => {
+    const t = (ppt.innerText || '').trim();
+    if (t && !t.includes('Prezentarea poate fi descărcată')) {
+      extra += ' ' + t;
+    }
+  });
+  if (ttsActiv) {
+    window.speechSynthesis.cancel(); ttsActiv = false;
+    btn.classList.remove('activ'); btn.setAttribute('aria-pressed','false'); btn.textContent = '🔊 Ascultă';
+  } else {
+    utterance = new SpeechSynthesisUtterance((continut?.innerText || '') + extra);
+    utterance.lang = 'ro-RO'; utterance.rate = 0.9;
+   utterance.onend = () => {
+  ttsActiv = false;
+  btn.classList.remove('activ');
+  btn.setAttribute('aria-pressed','false');
+  btn.textContent = '🔊 Ascultă';
+  // Resetează toate toggle-urile TTS din sidebar
+  document.querySelectorAll('[id^="fs-tts-"]').forEach(b => {
+    b.classList.remove('on');
+    b.setAttribute('aria-pressed','false');
+  });
+  document.querySelectorAll('[id^="btn-fs-tts-"]').forEach(b => {
+    b.classList.remove('activ');
+    b.setAttribute('aria-pressed','false');
+  });
+};
+    window.speechSynthesis.speak(utterance); ttsActiv = true;
+    btn.classList.add('activ'); btn.setAttribute('aria-pressed','true'); btn.textContent = '⏹ Oprește';
+  }
+}
+
+
+function schimbaFont(d) {
+  fontDelta = clampVal(fontDelta + d * 2, -4, 10);
+
+  const factor = clampVal((16 + fontDelta) / 16, 0.75, 1.8);
+
+  const lectie = document.getElementById('continut-lectie');
+  if (lectie) {
+    lectie.style.fontSize = Math.round(16 * factor) + 'px';
+    lectie.style.lineHeight = '1.85';
+  }
+
+  document.querySelectorAll('.transcriere-text-area').forEach(el => {
+    el.style.fontSize = Math.round(16 * factor) + 'px';
+    el.style.lineHeight = '1.85';
+  });
+
+  document.querySelectorAll('.file-viewer-wrap').forEach(viewer => {
+    const id = viewer.id.replace('viewer-', '');
+    const type = viewer.dataset.type;
+
+    if (!id || type === 'pdf') return;
+
+    const s = ensureViewerState(id);
+    s.textZoom = factor;
+    applyMaterialVisuals(id);
+  });
+}
+
+function toggleSimplificat() {
+  const btn = document.getElementById('btn-simplificat');
+  // Caută orice viewer deschis (PDF/DOCX/video/YouTube)
+  const viewerDeschis = document.querySelector('[id^="viewer-"][style*="block"]');
+  if (viewerDeschis) {
+    if (!document.fullscreenElement) {
+      const filtruCurent = document.documentElement.style.filter;
+      viewerDeschis.style.filter = filtruCurent;
+      viewerDeschis.requestFullscreen?.().catch(() => {});
+      btn.classList.add('activ');
+      btn.setAttribute('aria-pressed', 'true');
+    } else {
+      document.exitFullscreen?.();
+      viewerDeschis.style.filter = '';
+      btn.classList.remove('activ');
+      btn.setAttribute('aria-pressed', 'false');
+    }
+  } else {
+    btn.textContent = 'Deschide un material mai întâi';
+    setTimeout(() => { btn.textContent = 'Mod simplificat'; }, 2500);
+  }
+}
+
+window.addEventListener('beforeunload', () => window.speechSynthesis.cancel());
+
+// Timer 20-20-20
+const INTERVAL_20_20_20 = 20 * 60 * 1000;
+let timer202020 = null;
+let notif202020 = null;
+
+function pornesteTimer202020() {
+  if (timer202020) return;
+  timer202020 = setInterval(() => {
+    arata202020();
+  }, INTERVAL_20_20_20);
+}
+
+function arata202020() {
+  if (notif202020) return;
+  notif202020 = document.createElement('div');
+  notif202020.setAttribute('role', 'alert');
+  notif202020.setAttribute('aria-live', 'polite');
+  notif202020.style.cssText = `
+    position:fixed; bottom:90px; left:50%; transform:translateX(-50%);
+    z-index:10002; background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:14px 20px; box-shadow:0 8px 28px rgba(0,0,0,0.13);
+    display:flex; align-items:center; gap:12px; max-width:340px; width:90vw;
+    animation:slideUp202 .35s cubic-bezier(.4,0,.2,1);
+  `;
+  notif202020.innerHTML = `
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;">
+      <circle cx="12" cy="12" r="10" stroke="#f59e0b" stroke-width="1.5"/>
+      <path d="M12 7v5l3 3" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <div style="flex:1;">
+      <p style="margin:0 0 2px;font-size:0.875rem;font-weight:700;color:var(--text);">Pauză vizuală</p>
+      <p style="margin:0;font-size:0.78rem;color:var(--muted);line-height:1.4;">Privește ceva la distanță timp de 20 de secunde.</p>
+    </div>
+    <button onclick="inchide202020()" aria-label="Închide"
+      style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:1.1rem;padding:2px 4px;flex-shrink:0;">✕</button>
+  `;
+  document.body.appendChild(notif202020);
+  setTimeout(() => inchide202020(), 20000);
+}
+
+function inchide202020() {
+  if (notif202020) { notif202020.remove(); notif202020 = null; }
+}
+
+// Pornește timerul când utilizatorul începe să interacționeze cu pagina
+document.addEventListener('mousemove', () => pornesteTimer202020(), { once: true });
+document.addEventListener('keydown', () => pornesteTimer202020(), { once: true });
+document.addEventListener('scroll', () => pornesteTimer202020(), { once: true });
+window.addEventListener('beforeunload', () => { if (timer202020) clearInterval(timer202020); });
+
+const FS_TIMER = {};
+const FS_CIRC = 2 * Math.PI * 42;
+
+function toggleFsSidebar(id, side) {
+  const el = document.getElementById('fs-' + side + '-' + id);
+  const btn = document.getElementById('btn-fs-' + (side === 'left' ? 'notite' : 'tools') + '-' + id);
+  if (!el) return;
+  el.classList.toggle('collapsed');
+  const isOpen = !el.classList.contains('collapsed');
+  if (btn) btn.classList.toggle('activ', isOpen);
+  if (isOpen && side === 'left') sincronizeazaNotiteSidebar(id);
+}
+
+function sincronizeazaNotiteSidebar(id) {
+  const target = document.getElementById('fs-panou-notite-' + id);
+  if (!target) return;
+  fetch('/highlight/' + LECTIE_ID + '/').then(r => r.json()).then(data => {
+    target.innerHTML = '';
+    const highlightsMaterial = data.highlights.filter(h => highlightEstePentruMaterial(h, id));
+    const total = highlightsMaterial.reduce((s, h) => s + h.notite.length, 0);
+    if (total === 0) {
+      target.innerHTML = '<p style="font-size:0.8rem; color:var(--muted); text-align:center; padding:12px 0; margin:0;">Nu există notițe pentru acest material.</p>';
+      return;
+    }
+    highlightsMaterial.forEach(h => h.notite.forEach(n => target.appendChild(creeazaCardNotita(n, h.text_selectat, h.id))));
+  });
+}
+
+function initFsTimer(id) {
+  if (!FS_TIMER[id]) {
+    FS_TIMER[id] = { focusDuration: 25*60, remaining: 25*60, running: false, interval: null, mode: 'focus', pomodoroCount: 0 };
+  }
+}
+
+function renderFsTimer(id) {
+  initFsTimer(id);
+  const s = FS_TIMER[id];
+  const pd = s.mode === 'break' ? 5*60 : s.focusDuration;
+  const fmt = sec => String(Math.floor(sec/60)).padStart(2,'0') + ':' + String(sec%60).padStart(2,'0');
+  const ring = document.getElementById('fs-ring-' + id);
+  const valEl = document.getElementById('fs-timer-val-' + id);
+  const phaseEl = document.getElementById('fs-timer-phase-' + id);
+  const statusEl = document.getElementById('fs-timer-status-' + id);
+  const mainBtn = document.getElementById('fs-btn-main-' + id);
+  const dots = document.getElementById('fs-pom-dots-' + id);
+  if (ring) { ring.style.strokeDashoffset = FS_CIRC * (1 - s.remaining/pd); ring.setAttribute('stroke', s.mode === 'break' ? '#10b981' : '#f59e0b'); }
+  if (valEl) valEl.textContent = fmt(s.remaining);
+  if (phaseEl) phaseEl.textContent = s.mode === 'break' ? 'pauză' : 'focus';
+  if (statusEl) statusEl.textContent = s.running ? (s.mode === 'break' ? 'Pauză activă.' : 'Sesiune activă.') : 'Apasă Start.';
+  if (mainBtn) {
+    mainBtn.textContent = s.running ? 'Pauză' : 'Start';
+    mainBtn.style.background = s.running ? 'var(--bg)' : '#f59e0b';
+    mainBtn.style.color = s.running ? 'var(--text)' : '#111';
+    mainBtn.style.border = s.running ? '1px solid var(--border)' : 'none';
+  }
+  if (dots) {
+    const done = s.pomodoroCount % 4;
+    dots.querySelectorAll('.study-dot').forEach((d, i) => {
+      d.className = 'study-dot' + (i < done ? ' done' : i === done ? ' active' : '');
+    });
+  }
+}
+
+function fsTimerToggle(id) {
+  initFsTimer(id);
+  const s = FS_TIMER[id];
+  if (s.running) {
+    s.running = false; clearInterval(s.interval); renderFsTimer(id);
+  } else {
+    if (s.remaining <= 0) s.remaining = s.mode === 'break' ? 5*60 : s.focusDuration;
+    s.running = true; renderFsTimer(id);
+    s.interval = setInterval(() => {
+      s.remaining -= 1;
+      if (s.remaining <= 0) {
+        s.running = false; clearInterval(s.interval);
+        if (s.mode === 'focus') { s.pomodoroCount += 1; s.mode = 'break'; s.remaining = 5*60; }
+        else { s.mode = 'focus'; s.remaining = s.focusDuration; }
+      }
+      renderFsTimer(id);
+    }, 1000);
+  }
+}
+
+function fsTimerReset(id) {
+  initFsTimer(id);
+  const s = FS_TIMER[id];
+  s.running = false; clearInterval(s.interval);
+  s.remaining = s.mode === 'break' ? 5*60 : s.focusDuration;
+  renderFsTimer(id);
+}
+
+function fstoggleHC(id) {
+  const btn = document.getElementById('fs-hc-' + id);
+  const activ = btn.getAttribute('aria-pressed') === 'false';
+  btn.setAttribute('aria-pressed', String(activ));
+  btn.classList.toggle('on', activ);
+  const ca = document.getElementById('canvas-area-' + id), da = document.getElementById('docx-area-' + id), xa = document.getElementById('xlsx-area-' + id), pa = document.getElementById('pptx-area-' + id);
+  if (ca) ca.classList.toggle('high-contrast', activ);
+  if (da) da.classList.toggle('high-contrast', activ);
+  if (xa) xa.classList.toggle('high-contrast', activ);
+  if (pa) pa.classList.toggle('high-contrast', activ);
+  const btnHc = document.getElementById('btn-hc-' + id);
+  if (btnHc) { btnHc.setAttribute('aria-pressed', String(activ)); btnHc.classList.toggle('activ', activ); }
+}
+
+
+function loadXLSX(id) {
+  const s = VS[id];
+  if (!s || s.xlsxLoaded) return;
+  s.xlsxLoaded = true;
+  const container = document.getElementById('xlsx-content-' + id);
+  if (!container) return;
+  if (!window.XLSX) {
+    container.innerHTML = '<p style="padding:24px;color:#b91c1c;">Biblioteca Excel nu s-a încărcat.</p>';
+    return;
+  }
+
+  fetch(s.xlsxUrl)
+    .then(r => r.arrayBuffer())
+    .then(buf => {
+      const workbook = XLSX.read(buf, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+      if (!rows.length) {
+        container.innerHTML = '<p style="padding:24px;color:var(--muted);">Fișierul Excel nu conține date.</p>';
+        return;
+      }
+
+      const maxRows = Math.min(rows.length, 80);
+      const maxCols = Math.min(Math.max(...rows.map(r => r.length)), 20);
+      let html = '<div class="xlsx-sheet-name">Foaie: ' + escapeHtml(sheetName) + '</div>';
+      html += '<div class="xlsx-table-wrap"><table class="xlsx-table">';
+
+      for (let i = 0; i < maxRows; i++) {
+        html += '<tr>';
+        for (let j = 0; j < maxCols; j++) {
+          const val = rows[i]?.[j] ?? '';
+          if (i === 0) html += '<th scope="col">' + escapeHtml(String(val)) + '</th>';
+          else html += '<td>' + escapeHtml(String(val)) + '</td>';
+        }
+        html += '</tr>';
+      }
+
+      html += '</table></div>';
+      if (rows.length > maxRows) {
+        html += '<p class="xlsx-note">Sunt afișate primele ' + maxRows + ' rânduri din ' + rows.length + '.</p>';
+      }
+      container.innerHTML = html;
+    })
+    .catch(() => {
+      container.innerHTML = '<p style="padding:24px;color:#b91c1c;">Fișierul Excel nu a putut fi previzualizat. Poate fi descărcat din butonul de download.</p>';
+    });
+}
+
+function escapeHtml(value) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function toggleHighContrast(id) {
+  const btn = document.getElementById('btn-hc-' + id);
+  const activ = btn.getAttribute('aria-pressed') === 'false';
+  btn.setAttribute('aria-pressed', String(activ));
+  btn.classList.toggle('activ', activ);
+  const ca = document.getElementById('canvas-area-' + id), da = document.getElementById('docx-area-' + id), xa = document.getElementById('xlsx-area-' + id), pa = document.getElementById('pptx-area-' + id);
+  if (ca) ca.classList.toggle('high-contrast', activ);
+  if (da) da.classList.toggle('high-contrast', activ);
+  if (xa) xa.classList.toggle('high-contrast', activ);
+  if (pa) pa.classList.toggle('high-contrast', activ);
+  const fsBtn = document.getElementById('fs-hc-' + id);
+  if (fsBtn) { fsBtn.setAttribute('aria-pressed', String(activ)); fsBtn.classList.toggle('on', activ); }
+}
+
+function fstoggleTTS(id) {
+  toggleTTS();
+  // Sincronizează butonul din sidebar după ce toggleTTS a actualizat ttsActiv
+  const fsBtn = document.getElementById('fs-tts-' + id);
+  if (fsBtn) {
+    fsBtn.classList.toggle('on', ttsActiv);
+    fsBtn.setAttribute('aria-pressed', String(ttsActiv));
+  }
+  // Sincronizează și butonul din toolbar (dacă apelul vine din sidebar)
+  const topBtn = document.getElementById('btn-fs-tts-' + id);
+  if (topBtn) {
+    topBtn.classList.toggle('activ', ttsActiv);
+    topBtn.setAttribute('aria-pressed', String(ttsActiv));
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  document.querySelectorAll('.file-viewer-wrap').forEach(wrap => {
+    const isFs = document.fullscreenElement === wrap;
+    wrap.classList.toggle('is-fullscreen', isFs);
+    if (isFs) {
+      const id = wrap.id.replace('viewer-', '');
+      setTimeout(() => { ajusteazaFullscreen(id); if (VS[id] && VS[id].pptxLoaded) updatePPTXVisuals(id); }, 50);
+    } else {
+      const fsLayout = wrap.querySelector('.fs-layout');
+      if (fsLayout) { fsLayout.style.height = ''; fsLayout.style.maxHeight = ''; }
+      wrap.querySelectorAll('[id^="canvas-area-"]').forEach(el => { el.style.height = ''; el.style.maxHeight = ''; });
+      wrap.querySelectorAll('[id^="docx-area-"]').forEach(el => { el.style.height = ''; el.style.maxHeight = ''; el.style.overflowY = ''; });
+      wrap.querySelectorAll('[id^="xlsx-area-"]').forEach(el => { el.style.height = ''; el.style.maxHeight = ''; el.style.overflowY = ''; });
+      wrap.querySelectorAll('[id^="pptx-area-"]').forEach(el => { el.style.height = ''; el.style.maxHeight = ''; el.style.overflowY = ''; });
+    const popover = document.getElementById('hl-popover');
+    if (popover) document.body.appendChild(popover);
+    const modalNotita = document.getElementById('notita-modal');
+if (modalNotita) document.body.appendChild(modalNotita);
+const modalConf = document.getElementById('modal-confirmare');
+if (modalConf) document.body.appendChild(modalConf);
+
+const ruler = document.getElementById('reading-ruler');
+if (ruler) document.body.appendChild(ruler);
+
+    }
+  });
+});
+
+</script>
+
+<div id="hl-popover" role="toolbar" aria-label="Evidențiere text"
+     style="display:none; position:fixed; z-index:9999; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:8px 10px; box-shadow:0 8px 24px rgba(0,0,0,0.12); align-items:center; gap:6px;">
+  <span style="font-size:0.75rem; color:var(--muted); margin-right:2px;">Evidențiază:</span>
+  <button class="hl-color-btn" data-culoare="galben" aria-label="Galben" style="width:28px;height:28px;border-radius:50%;background:#FEF08A;border:2px solid #CA8A04;cursor:pointer;"></button>
+  <button class="hl-color-btn" data-culoare="verde" aria-label="Verde" style="width:28px;height:28px;border-radius:50%;background:#BBF7D0;border:2px solid #16A34A;cursor:pointer;"></button>
+  <button class="hl-color-btn" data-culoare="roz" aria-label="Roz" style="width:28px;height:28px;border-radius:50%;background:#FBCFE8;border:2px solid #DB2777;cursor:pointer;"></button>
+  <button class="hl-color-btn" data-culoare="albastru" aria-label="Albastru" style="width:28px;height:28px;border-radius:50%;background:#BFDBFE;border:2px solid #2563EB;cursor:pointer;"></button>
+  <div style="width:1px;height:20px;background:var(--border);margin:0 2px;"></div>
+  <button onclick="adaugaNotitaLaSelectie()" aria-label="Adaugă notiță" style="font-size:0.78rem;padding:3px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);cursor:pointer;color:var(--text);">📝 Notiță</button>
+</div>
+
+<div id="modal-confirmare" role="alertdialog" aria-modal="true" aria-labelledby="confirmare-titlu" aria-describedby="confirmare-mesaj"
+     style="display:none; position:fixed; inset:0; z-index:10001; background:rgba(0,0,0,0.45); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:28px 24px; width:340px; max-width:90vw; border:1px solid var(--border); box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <h3 id="confirmare-titlu" style="margin:0 0 8px; font-size:1rem;">Confirmare</h3>
+    <p id="confirmare-mesaj" style="margin:0 0 20px; font-size:0.9rem; color:var(--muted); line-height:1.5;"></p>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button id="confirmare-btn-anuleaza" class="btn" style="padding:8px 18px;">Anulează</button>
+      <button id="confirmare-btn-ok" class="btn btn-primary" style="padding:8px 18px; background:#dc2626; border-color:#dc2626;">Șterge</button>
+    </div>
+  </div>
+</div>
+
+<div id="notita-modal" role="dialog" aria-modal="true" aria-labelledby="notita-modal-titlu" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:24px; width:360px; max-width:90vw; border:1px solid var(--border); box-shadow:0 16px 40px rgba(0,0,0,.15);">
+    <h3 id="notita-modal-titlu" style="margin:0 0 12px; font-size:1rem;">📝 Notiță</h3>
+    <p id="notita-context" style="font-size:0.78rem; color:var(--muted); font-style:italic; margin:0 0 12px; display:none;"></p>
+    <label for="notita-textarea" class="sr-only">Textul notiței</label>
+    <textarea id="notita-textarea" rows="4" placeholder="Scrie notița ta..." style="width:100%; border:1px solid var(--border); border-radius:8px; padding:10px; font-size:0.9rem; resize:vertical; font-family:inherit; color:var(--text); background:var(--bg);"></textarea>
+    <div style="display:flex; gap:10px; margin-top:14px; justify-content:flex-end;">
+      <button onclick="inchideNotitaModal()" class="btn" style="padding:8px 16px;">Anulează</button>
+      <button onclick="salveazaNotitaModal()" class="btn btn-primary" style="padding:8px 16px;">Salvează</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.sr-only {
+  position:absolute !important;
+  width:1px !important;
+  height:1px !important;
+  padding:0 !important;
+  margin:-1px !important;
+  overflow:hidden !important;
+  clip:rect(0,0,0,0) !important;
+  white-space:nowrap !important;
+  border:0 !important;
+}
+.hl-galben   { background: #FEF08A !important; border-radius: 3px; cursor: pointer; }
+.hl-verde    { background: #BBF7D0 !important; border-radius: 3px; cursor: pointer; }
+.hl-roz      { background: #FBCFE8 !important; border-radius: 3px; cursor: pointer; }
+.hl-albastru { background: #BFDBFE !important; border-radius: 3px; cursor: pointer; }
+.hl-mark:hover { filter: brightness(0.93); }
+.hl-ancora { background: transparent; border-bottom: 2px dotted var(--muted); border-radius: 0; cursor: default; }
+.pdf-text-layer span.hl-pdf-span { cursor: pointer; pointer-events: auto !important; }
+.pdf-text-layer span.hl-pdf-span-galben   { background: rgba(254,240,138,0.75) !important; }
+.pdf-text-layer span.hl-pdf-span-verde    { background: rgba(187,247,208,0.75) !important; }
+.pdf-text-layer span.hl-pdf-span-roz      { background: rgba(251,207,232,0.75) !important; }
+.pdf-text-layer span.hl-pdf-span-albastru { background: rgba(191,219,254,0.75) !important; }
+.pdf-text-layer span.hl-pdf-span-ancora   { background: transparent !important; border-bottom: 2px dotted #666 !important; cursor: default !important; }
+.hl-pdf-anchor { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+@keyframes flash-highlight { 0% { outline: 3px solid var(--primary); outline-offset: 4px; } 60% { outline: 3px solid var(--primary); outline-offset: 4px; } 100% { outline: none; } }
+.hl-flash { animation: flash-highlight 1.2s ease-out; }
+.notita-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.82rem; }
+.notita-card p { margin: 0 0 6px; color: var(--text); line-height: 1.5; }
+.notita-card .notita-ref { font-size: 0.75rem; color: var(--muted); font-style: italic; margin-bottom: 6px; }
+.notita-card .notita-actions { display: flex; gap: 6px; }
+.notita-card .notita-actions button { font-size: 0.72rem; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: transparent; cursor: pointer; color: var(--muted); }
+.notita-card .notita-actions button:hover { color: var(--text); }
+.notita-card.cu-ref { cursor: pointer; }
+.notita-card.cu-ref:hover { border-color: var(--primary); }
+
+.file-viewer-wrap.study-mode {
+  border: 2px solid rgba(245, 158, 11, 0.35);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+}
+
+.file-viewer-wrap.study-mode .viewer-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.study-focus-card {
+  display: none;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  background: linear-gradient(135deg, rgba(245,158,11,0.10), rgba(251,113,133,0.08));
+  border-radius: 14px;
+}
+
+.study-focus-card-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+.study-focus-card-text {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.study-focus-card {
+  display: none;
+  margin: 14px 0 0;
+  padding: 20px;
+  border: 1px solid rgba(245,158,11,0.28);
+  background: linear-gradient(135deg, rgba(245,158,11,0.07), rgba(251,113,133,0.05));
+  border-radius: 14px;
+  position: relative;
+  overflow: hidden;
+}
+.study-focus-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #f59e0b, #fb7185, #a78bfa);
+  border-radius: 14px 14px 0 0;
+}
+.file-viewer-wrap.study-mode .study-focus-card {
+  display: block;
+}
+.study-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.study-card-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.study-card-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.study-card-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.study-pom-dots {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.study-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: background .3s, transform .3s;
+}
+.study-dot.done { background: #f59e0b; }
+.study-dot.active { background: #f59e0b; transform: scale(1.35); }
+.study-focus-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(245,158,11,0.14);
+  border: 1px solid rgba(245,158,11,0.28);
+  color: #9a6700;
+  font-size: 0.75rem;
+  font-weight: 700;
+  transition: background .3s, color .3s;
+}
+.study-focus-badge.break {
+  background: rgba(22,163,74,0.12);
+  border-color: rgba(22,163,74,0.25);
+  color: #166534;
+}
+.study-goal-row {
+  margin-bottom: 18px;
+}
+.study-goal-label {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.study-goal-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  transition: border-color .2s;
+}
+.study-goal-input:focus {
+  outline: none;
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245,158,11,0.15);
+}
+.study-timer-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.study-ring-wrap {
+  position: relative;
+  width: 160px;
+  height: 160px;
+}
+.study-ring-wrap svg {
+  position: absolute;
+  top: 0; left: 0;
+  transform: rotate(-90deg);
+}
+.study-ring-bg {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 8;
+}
+.study-ring-fg {
+  fill: none;
+  stroke: #f59e0b;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, stroke .4s;
+}
+.study-ring-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.study-timer-value {
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.study-timer-phase {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.study-timer-status {
+  font-size: 0.84rem;
+  color: var(--muted);
+  text-align: center;
+  min-height: 20px;
+}
+.study-preset-group,
+.study-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.study-preset-btn,
+.study-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 9px 16px;
+  cursor: pointer;
+  transition: border-color .18s, transform .18s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.study-preset-btn:hover,
+.study-action-btn:hover {
+  border-color: rgba(245,158,11,0.5);
+  transform: translateY(-1px);
+}
+.study-preset-btn:focus-visible,
+.study-action-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.study-preset-btn.activ {
+  background: rgba(245,158,11,0.13);
+  border-color: rgba(245,158,11,0.4);
+}
+.study-action-btn.primary {
+  background: #f59e0b;
+  color: #111827;
+  border-color: transparent;
+  font-weight: 700;
+}
+.study-action-btn.primary:hover {
+  background: #d97706;
+}
+.study-action-btn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+  transform: none;
+}
+.study-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.study-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.study-stat-val {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.study-stat-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+}
+@keyframes study-done-flash {
+  0%,100% { opacity: 1; }
+  30%,70% { opacity: .25; }
+}
+.study-ring-fg.done { animation: study-done-flash .8s ease 3; }
+@media (max-width: 720px) {
+  .study-preset-btn,
+  .study-action-btn { width: 100%; border-radius: 12px; }
+}
+
+.fs-layout { display:flex; flex:1; overflow:hidden; }
+.fs-sidebar {
+  width:0; flex-shrink:0; overflow:hidden;
+  border-right:1px solid var(--border);
+  background:var(--card); display:flex;
+  flex-direction:column; transition:width .2s;
+}
+.fs-sidebar.right { border-right:none; border-left:1px solid var(--border); }
+.file-viewer-wrap.is-fullscreen .fs-sidebar:not(.collapsed) { width:260px; }
+.fs-content { flex:1; overflow:auto; min-width:0; display:flex; flex-direction:column; }
+
+.fs-sb-header {
+  padding:10px 14px; border-bottom:1px solid var(--border);
+  font-size:0.8rem; font-weight:700; display:flex;
+  align-items:center; justify-content:space-between;
+  white-space:nowrap; flex-shrink:0;
+}
+.fs-sb-body { flex:1; overflow-y:auto; overflow-x:hidden; padding:8px 12px; }
+.fs-sb-section { padding:8px 0; border-bottom:1px solid var(--border); margin-bottom:4px; }
+.fs-sb-section:last-child { border-bottom:none; }
+.fs-sb-label { font-size:0.72rem; color:var(--muted); margin-bottom:6px; }
+.fs-acc-row { display:flex; align-items:center; justify-content:space-between; padding:5px 0; font-size:0.82rem; color:var(--text); gap:8px; min-width:0; }
+.fs-acc-row span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fs-toggle {
+  width:44px !important;
+  height:24px !important;
+  padding:0 !important;
+  min-height:0 !important;
+  min-width:0 !important;
+  border-radius:12px !important;
+  background:#e2e8f0;
+  border:1.5px solid #cbd5e1;
+  position:relative;
+  cursor:pointer;
+  display:block;
+  flex-shrink:0;
+  transition:background .2s, border-color .2s;
+  outline:none;
+  box-sizing:content-box;
+}
+.fs-toggle:focus-visible { box-shadow:0 0 0 3px rgba(245,158,11,0.35); }
+.fs-toggle.on { background:#f59e0b; border-color:#e09000; }
+.fs-toggle::after {
+  content:''; position:absolute;
+  width:17px; height:17px; border-radius:50%;
+  background:#fff; top:2px; left:2px;
+  transition:transform .22s cubic-bezier(.4,0,.2,1);
+  box-shadow:0 1px 4px rgba(0,0,0,0.22);
+}
+.fs-toggle.on::after { transform:translateX(20px); }
+.fs-mini-btn {
+  width:32px; height:32px; border-radius:8px; border:1px solid var(--border);
+  background:var(--bg); cursor:pointer; font-size:0.82rem;
+  display:inline-flex; align-items:center; justify-content:center; color:var(--text);
+}
+.fs-mini-btn:focus-visible {
+  outline:3px solid var(--primary);
+  outline-offset:2px;
+}
+.fs-progres-bar { background:var(--border); border-radius:999px; height:5px; margin:6px 0; }
+.fs-progres-fill { background:#f59e0b; height:5px; border-radius:999px; }
+.fs-topbar-btn { display:none; }
+.file-viewer-wrap.is-fullscreen .fs-topbar-btn { display:inline-flex; }
+
+.file-viewer-wrap.is-fullscreen {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.file-viewer-wrap.is-fullscreen .fs-layout {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.file-viewer-wrap.is-fullscreen .fs-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.file-viewer-wrap.is-fullscreen .fs-sb-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.file-viewer-wrap.is-fullscreen .fs-content {
+  min-height: 0;
+}
+
+@keyframes slideUp202 {
+  from { opacity:0; transform:translateX(-50%) translateY(16px); }
+  to   { opacity:1; transform:translateX(-50%) translateY(0); }
+}
+
+.viewer-canvas-area.high-contrast { background:#000 !important; filter: invert(1) hue-rotate(180deg); }
+.high-contrast { background:#000 !important; }
+.high-contrast .docx-viewer, .docx-viewer.high-contrast { background:#000 !important; }
+.high-contrast .docx-viewer, .high-contrast .docx-viewer p, .high-contrast .docx-viewer span:not(.hl-mark):not([class*="hl-"]), .high-contrast .docx-viewer h1, .high-contrast .docx-viewer h2, .high-contrast .docx-viewer h3, .high-contrast .docx-viewer li, .high-contrast .docx-viewer td, .high-contrast .docx-viewer th, .high-contrast .docx-viewer strong, .high-contrast .docx-viewer b { color:#fff !important; }
+.high-contrast .docx-viewer mark.hl-galben, .high-contrast .docx-viewer mark.hl-verde, .high-contrast .docx-viewer mark.hl-roz, .high-contrast .docx-viewer mark.hl-albastru { color:#000 !important; }
+.high-contrast .docx-viewer mark.hl-ancora { color:#fff !important; background:transparent !important; }
+
+#reading-ruler {
+  background: rgba(245, 158, 11, 0.15);
+  border-top: 2px solid rgba(245, 158, 11, 0.35);
+  border-bottom: 2px solid rgba(245, 158, 11, 0.35);
+}
+
+body.mod-fara-distrageri .a11y-bar {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 16px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  opacity: 0.35;
+  transition: opacity .4s;
+  z-index: 999;
+}
+body.mod-fara-distrageri .a11y-bar:hover {
+  opacity: 1;
+  transition: opacity .2s;
+}
+
+body.mod-fara-distrageri .a11y-bar:hover { opacity: 1; transition: opacity .2s; }
+body.mod-fara-distrageri aside[aria-label="Lecțiile cursului"] { display: none !important; }
+body.mod-fara-distrageri form[method="post"] { display: none !important; }
+body.mod-fara-distrageri [style*="justify-content:space-between"][style*="margin-top:16px"] { display: none !important; }
+body.mod-fara-distrageri nav.sidebar { display: none !important; }
+body.mod-fara-distrageri .main-content,
+body.mod-fara-distrageri main,
+body.mod-fara-distrageri [class*="content"] { max-width: 860px !important; margin: 0 auto !important; }
+
+#distrageri-exit-btn {
+  display: none;
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 9999;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  opacity: 0.15;
+  transition: opacity .3s;
+}
+#distrageri-exit-btn:hover { opacity: 1; }
+body.mod-fara-distrageri #distrageri-exit-btn { display: block; }
+
+.mat-icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+  flex-shrink: 0;
+}
+.mat-icon-btn:hover { background: var(--border); }
+.mat-icon-btn.activ {
+  background: #FAEEDA;
+  border-color: #EF9F27;
+  color: #854F0B;
+}
+.mat-icon-btn:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+</style>
+
+<script>
+const LECTIE_ID = {{ lectie.id }};
+window._currentLectieId = {{ lectie.id }};
+window._currentLectieTitlu = "{{ lectie.titlu }}";
+window._csrf = '{{ csrf_token }}';
+document.addEventListener('DOMContentLoaded', () => {
+  const fab = document.getElementById('fab-intrebare');
+  if (fab) fab.style.display = 'flex';
+});
+const CSRF = '{{ csrf_token }}';
+
+let hlPendingHighlightId = null, hlPendingNotitaId = null;
+let hlCurrentRange = null, hlCurrentSelectedText = '', hlCurrentContainer = null, hlCurrentSource = null;
+let hlSelectionTimer = null;
+const popover = document.getElementById('hl-popover');
+
+// Modal confirmare
+let _confirmaCallback = null, _confirmaFocusBefore = null;
+const modalConf = document.getElementById('modal-confirmare');
+const confBtnOk = document.getElementById('confirmare-btn-ok');
+const confBtnAnuleaza = document.getElementById('confirmare-btn-anuleaza');
+
+function confirmaActiune(mesaj, callback) {
+  document.getElementById('confirmare-mesaj').textContent = mesaj;
+  _confirmaCallback = callback; _confirmaFocusBefore = document.activeElement;
+  modalConf.style.display = 'flex'; confBtnAnuleaza.focus();
+}
+function inchideConf() {
+  modalConf.style.display = 'none'; _confirmaCallback = null;
+  if (_confirmaFocusBefore) _confirmaFocusBefore.focus();
+}
+confBtnOk.addEventListener('click', () => { const cb = _confirmaCallback; inchideConf(); if (cb) cb(); });
+confBtnAnuleaza.addEventListener('click', inchideConf);
+modalConf.addEventListener('keydown', e => {
+  if (e.key === 'Escape') inchideConf();
+  if (e.key === 'Tab') { e.preventDefault(); document.activeElement === confBtnAnuleaza ? confBtnOk.focus() : confBtnAnuleaza.focus(); }
+});
+modalConf.addEventListener('click', e => { if (e.target === modalConf) inchideConf(); });
+
+// Popover
+popover.addEventListener('mousedown', e => e.preventDefault());
+function ascundePopover() { popover.style.display = 'none'; }
+
+function getSelectableSelection() {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+  const text = sel.toString().trim();
+  if (text.length < 2) return null;
+  const range = sel.getRangeAt(0);
+  const node = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer.parentElement : range.commonAncestorContainer;
+  if (!node) return null;
+  const pdfRoot = node.closest('.pdf-text-layer');
+  const docxRoot = node.closest('[id^="docx-content-"]');
+  const pptxRoot = node.closest('[id^="pptx-content-"]');
+  const lectieRoot = node.closest('#continut-lectie');
+  const transcriereRoot = node.closest('.transcriere-text-area');
+  const root = pdfRoot || docxRoot || pptxRoot || lectieRoot || transcriereRoot;
+  if (!root) return null;
+  let source = 'lectie';
+  if (pdfRoot) source = 'pdf';
+  else if (docxRoot) source = 'docx';
+  else if (pptxRoot) source = 'pptx';
+  else if (transcriereRoot) source = 'transcriere';
+  return { text, range: range.cloneRange(), container: root, source };
+}
+
+document.addEventListener('selectionchange', () => {
+  clearTimeout(hlSelectionTimer);
+  hlSelectionTimer = setTimeout(() => {
+    const data = getSelectableSelection();
+    if (!data) { hlCurrentRange = null; hlCurrentSelectedText = ''; hlCurrentContainer = null; hlCurrentSource = null; ascundePopover(); return; }
+    hlCurrentRange = data.range; hlCurrentSelectedText = data.text; hlCurrentContainer = data.container; hlCurrentSource = data.source;
+    const rects = data.range.getClientRects();
+    const rect = rects.length ? rects[0] : data.range.getBoundingClientRect();
+    if (!rect || (!rect.width && !rect.height)) { ascundePopover(); return; }
+    popover.style.display = 'flex';
+    popover.style.left = (rect.left + rect.width / 2 - popover.offsetWidth / 2) + 'px';
+    popover.style.top = (rect.top - 56) + 'px';
+  }, 10);
+});
+
+document.addEventListener('mousedown', e => {
+  if (!popover.contains(e.target) && !e.target.closest('#notita-modal') && !e.target.closest('#modal-confirmare')) {
+    ascundePopover();
+  }
+});
+
+// Click culoare
+document.querySelectorAll('.hl-color-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const culoare = btn.dataset.culoare;
+    if (!hlCurrentRange || !hlCurrentSelectedText || !hlCurrentContainer) return;
+    const text = hlCurrentSelectedText;
+    const range = hlCurrentRange.cloneRange();
+    const source = hlCurrentSource;
+    const container = hlCurrentContainer;
+    const fullText = source === 'pdf' ? Array.from(container.querySelectorAll('span')).map(s => s.textContent).join('') : (container.innerText || '');
+    const start = fullText.indexOf(text);
+    const ctxBefore = start >= 0 ? fullText.substring(Math.max(0, start - 40), start) : '';
+    const ctxAfter = start >= 0 ? fullText.substring(start + text.length, start + text.length + 40) : '';
+    ascundePopover();
+    window.getSelection().removeAllRanges();
+    hlCurrentRange = null; hlCurrentSelectedText = ''; hlCurrentContainer = null; hlCurrentSource = null;
+    fetch('/highlight/salveaza/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+      body: JSON.stringify({ lectie_id: LECTIE_ID, text_selectat: text, culoare: culoare, context_inainte: ctxBefore, context_dupa: ctxAfter, sursa: sursaPentruSelectie(source, container) })
+    }).then(r => r.json()).then(d => {
+      if (source === 'pdf') { aplicaHighlightPDF(range, culoare, d.id); }
+      else { aplicaHighlightLocal(range, culoare, d.id); }
+      reincarcaNotite();
+    });
+  });
+});
+
+// Highlight text normal
+function aplicaHighlightLocal(range, culoare, id) {
+  const mark = document.createElement('mark');
+  mark.className = 'hl-mark hl-' + culoare;
+  mark.dataset.culoare = culoare; mark.dataset.id = id || '0';
+  mark.setAttribute('tabindex', '0'); mark.setAttribute('role', 'mark');
+  mark.setAttribute('aria-label', 'Text evidențiat în ' + culoare);
+  try { range.surroundContents(mark); }
+  catch (e) { const frag = range.extractContents(); mark.appendChild(frag); range.insertNode(mark); }
+  mark.addEventListener('click', () => stergeHighlight(mark));
+  mark.addEventListener('keydown', e => { if (e.key === 'Delete' || e.key === 'Backspace') stergeHighlight(mark); });
+}
+
+function stergeHighlight(markEl) {
+  const id = markEl.dataset.id;
+  confirmaActiune('Ești sigur că vrei să ștergi această evidențiere?', () => {
+    const parent = markEl.parentNode;
+    while (markEl.firstChild) parent.insertBefore(markEl.firstChild, markEl);
+    parent.removeChild(markEl); parent.normalize();
+    anuntaStatus('Evidențierea a fost ștearsă.'); 
+    if (id && id !== '0') {
+      fetch('/highlight/sterge/', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify({ id: parseInt(id) }) }).then(() => reincarcaNotite());
+    }
+  });
+}
+
+function getTextFromNodes(container) {
+  let text = '';
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) text += node.textContent;
+  return text;
+}
+
+function reaplicaHighlightsIn(container, highlights) {
+  if (!container) return;
+  const fullText = getTextFromNodes(container);
+  highlights.forEach(h => {
+    let idx = -1;
+    if (h.context_inainte) { const pos = fullText.indexOf(h.context_inainte + h.text_selectat); if (pos >= 0) idx = pos + h.context_inainte.length; }
+    if (idx < 0) idx = fullText.indexOf(h.text_selectat);
+    if (idx < 0) return;
+    aplicaHighlightPeText(container, h.text_selectat, idx, h.culoare, h.id);
+  });
+}
+
+function aplicaHighlightPeText(container, text, startIdx, culoare, id) {
+  let charCount = 0;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const len = node.textContent.length;
+    if (charCount + len > startIdx) {
+      const offset = startIdx - charCount;
+      if (offset + text.length <= len) {
+        const range = document.createRange();
+        range.setStart(node, offset); range.setEnd(node, offset + text.length);
+        aplicaHighlightLocal(range, culoare, id); return;
+      }
+    }
+    charCount += len;
+  }
+}
+
+// Highlight PDF
+function getSpanMetrics(span, pageWrap) {
+  const wW = pageWrap.offsetWidth, wH = pageWrap.offsetHeight;
+  const left = span.style.left.endsWith('%') ? (parseFloat(span.style.left)/100)*wW : parseFloat(span.style.left)||0;
+  const top = span.style.top.endsWith('%') ? (parseFloat(span.style.top)/100)*wH : parseFloat(span.style.top)||0;
+  const m = (span.style.transform||'').match(/scaleX\(([\d.]+)\)/);
+  return { left, top, scaleX: m ? parseFloat(m[1]) : 1 };
+}
+
+function measureText(text, span) {
+  if (!measureText._ctx) measureText._ctx = document.createElement('canvas').getContext('2d');
+  measureText._ctx.font = window.getComputedStyle(span).font;
+  return measureText._ctx.measureText(text).width;
+}
+
+function splitSpanForHighlight(span, hlStart, hlEnd, culoare, id, pageWrap) {
+  const text = span.textContent;
+  const m = getSpanMetrics(span, pageWrap);
+  const beforeText = text.substring(0, hlStart);
+  const hlText = text.substring(hlStart, hlEnd);
+  const afterText = text.substring(hlEnd);
+  const beforeW = measureText(beforeText, span) * m.scaleX;
+  const hlW = measureText(hlText, span) * m.scaleX;
+  if (beforeText) { const bs = span.cloneNode(false); bs.textContent = beforeText; span.parentNode.insertBefore(bs, span); }
+  const hs = span.cloneNode(false);
+  hs.textContent = hlText; hs.style.left = (m.left + beforeW) + 'px';
+  hs.classList.add('hl-pdf-span', 'hl-pdf-span-' + culoare);
+  hs.dataset.hlId = String(id || '0'); hs.dataset.hlCuloare = culoare;
+  span.parentNode.insertBefore(hs, span);
+  if (afterText) { const as = span.cloneNode(false); as.textContent = afterText; as.style.left = (m.left + beforeW + hlW) + 'px'; span.parentNode.insertBefore(as, span); }
+  span.parentNode.removeChild(span);
+  return hs;
+}
+
+function aplicaHighlightPDF(range, culoare, id) {
+  const startEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+  const pageWrap = startEl.closest('.pdf-page-wrap');
+  if (!pageWrap) return null;
+  return aplicaHighlightPDFInPageWrap(pageWrap, range.toString().trim(), culoare, id, '');
+}
+
+function aplicaHighlightPDFInPageWrap(pageWrap, textSelectat, culoare, id, contextInainte) {
+  const matId = pageWrap.id.replace('pdf-page-wrap-', '');
+  const textLayer = document.getElementById('pdf-text-layer-' + matId);
+  if (!textLayer) return null;
+  const spans = Array.from(textLayer.querySelectorAll('span'));
+  const fullText = spans.map(s => s.textContent).join('');
+  let idx = -1;
+  if (contextInainte) { const pos = fullText.indexOf(contextInainte + textSelectat); if (pos >= 0) idx = pos + contextInainte.length; }
+  if (idx < 0) idx = fullText.indexOf(textSelectat);
+  if (idx < 0) return null;
+  const endIdx = idx + textSelectat.length;
+  let charCount = 0;
+  const toProcess = [];
+  for (const span of spans) {
+    const len = span.textContent.length;
+    if (charCount + len > idx && charCount < endIdx) { toProcess.push({ span, hlStart: Math.max(0, idx - charCount), hlEnd: Math.min(len, endIdx - charCount) }); }
+    charCount += len;
+  }
+  if (!toProcess.length) return null;
+  let firstHl = null;
+  toProcess.forEach(({ span, hlStart, hlEnd }) => {
+    let hs;
+    if (hlStart > 0 || hlEnd < span.textContent.length) { hs = splitSpanForHighlight(span, hlStart, hlEnd, culoare, id, pageWrap); }
+    else { span.classList.add('hl-pdf-span', 'hl-pdf-span-' + culoare); span.dataset.hlId = String(id || '0'); span.dataset.hlCuloare = culoare; hs = span; }
+    if (!firstHl) firstHl = hs;
+  });
+  pageWrap.querySelectorAll('.hl-pdf-anchor[data-id="' + id + '"]').forEach(el => el.remove());
+  if (firstHl) {
+    const anchor = document.createElement('div');
+    anchor.className = 'hl-pdf-anchor'; anchor.dataset.id = String(id || '0');
+    const metrics = getSpanMetrics(firstHl, pageWrap);
+    anchor.style.left = metrics.left + 'px'; anchor.style.top = metrics.top + 'px';
+    pageWrap.appendChild(anchor);
+  }
+  return firstHl;
+}
+
+document.addEventListener('click', e => {
+  const span = e.target.closest('span.hl-pdf-span');
+  if (!span || span.dataset.hlCuloare === 'ancora') return;
+  stergeHighlightPDF(span.dataset.hlId);
+});
+
+function stergeHighlightPDF(id) {
+  const idStr = String(id);
+  confirmaActiune('Ștergi evidențierea? Notițele asociate rămân salvate.', () => {
+    document.querySelectorAll('span[data-hl-id="' + idStr + '"]').forEach(span => {
+      span.classList.remove('hl-pdf-span', 'hl-pdf-span-' + span.dataset.hlCuloare);
+      delete span.dataset.hlId; delete span.dataset.hlCuloare;
+    });
+    document.querySelectorAll('.hl-pdf-anchor[data-id="' + idStr + '"]').forEach(el => el.remove()); anuntaStatus('Evidențierea a fost ștearsă.');
+    if (id && id !== '0') {
+      fetch('/highlight/sterge/', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify({ id: parseInt(id) }) }).then(() => reincarcaNotite());
+    }
+  });
+}
+
+function reaplicaHighlightsPDF(materialId, highlights) {
+  const pageWrap = document.getElementById('pdf-page-wrap-' + materialId);
+  if (!pageWrap) return;
+  pageWrap.querySelectorAll('.hl-pdf-anchor').forEach(el => el.remove());
+  highlights.filter(h => highlightEstePentruMaterial(h, materialId)).forEach(h => {
+    aplicaHighlightPDFInPageWrap(pageWrap, h.text_selectat, h.culoare, h.id, h.context_inainte || '');
+  });
+}
+
+// Notițe
+function adaugaNotitaLaSelectie() {
+  if (!hlCurrentSelectedText || !hlCurrentRange || !hlCurrentContainer) return;
+  const text = hlCurrentSelectedText;
+  const range = hlCurrentRange.cloneRange();
+  const source = hlCurrentSource;
+  const container = hlCurrentContainer;
+  const fullText = source === 'pdf' ? Array.from(container.querySelectorAll('span')).map(s => s.textContent).join('') : (container.innerText || '');
+  const start = fullText.indexOf(text);
+  const ctxBefore = start >= 0 ? fullText.substring(Math.max(0, start - 40), start) : '';
+  const ctxAfter = start >= 0 ? fullText.substring(start + text.length, start + text.length + 40) : '';
+  ascundePopover();
+  window.getSelection().removeAllRanges();
+  hlCurrentRange = null; hlCurrentSelectedText = ''; hlCurrentContainer = null; hlCurrentSource = null;
+  fetch('/highlight/salveaza/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+    body: JSON.stringify({ lectie_id: LECTIE_ID, text_selectat: text, culoare: 'ancora', context_inainte: ctxBefore, context_dupa: ctxAfter, sursa: sursaPentruSelectie(source, container) })
+  }).then(r => r.json()).then(d => {
+    if (source === 'pdf') { aplicaHighlightPDF(range, 'ancora', d.id); }
+    else { aplicaHighlightLocal(range, 'ancora', d.id); }
+    deschideNotitaModal(d.id, text);
+  });
+}
+
+function adaugaNotitaLibera() { deschideNotitaModal(null, null); }
+
+function deschideNotitaModal(highlightId, contextText) {
+  hlPendingHighlightId = highlightId; hlPendingNotitaId = null;
+  document.getElementById('notita-textarea').value = '';
+  const ctx = document.getElementById('notita-context');
+  if (contextText) { ctx.style.display = 'block'; ctx.textContent = '„' + contextText.substring(0, 60) + (contextText.length > 60 ? '…' : '') + '"'; }
+  else { ctx.style.display = 'none'; }
+  document.getElementById('notita-modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('notita-textarea').focus(), 50);
+}
+
+
+function inchideNotitaModal() { document.getElementById('notita-modal').style.display = 'none'; hlPendingHighlightId = null; hlPendingNotitaId = null; }
+
+function salveazaNotitaModal() {
+  const text = document.getElementById('notita-textarea').value.trim(); if (!text) return;
+  fetch('/notita/salveaza/', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify({ lectie_id: LECTIE_ID, text: text, highlight_id: hlPendingHighlightId, notita_id: hlPendingNotitaId }) })
+    .then(r => r.json()).then(() => { inchideNotitaModal(); reincarcaNotite(); anuntaStatus('Notița a fost salvată.'); });
+}
+
+document.getElementById('notita-modal').addEventListener('click', function(e) { 
+  if (e.target === this) inchideNotitaModal(); 
+});
+
+document.getElementById('notita-modal').addEventListener('keydown', function(e) {
+  if (e.key !== 'Tab') return;
+  const modal = document.getElementById('notita-modal');
+  const focusabili = Array.from(modal.querySelectorAll('button, textarea'));
+  const primul = focusabili[0];
+  const ultimul = focusabili[focusabili.length - 1];
+  if (e.shiftKey && document.activeElement === primul) {
+    e.preventDefault(); ultimul.focus();
+  } else if (!e.shiftKey && document.activeElement === ultimul) {
+    e.preventDefault(); primul.focus();
+  }
+});
+
+function reincarcaNotite() {
+  fetch('/highlight/' + LECTIE_ID + '/').then(r => r.json()).then(data => construiesteNotite(data));
+  const fs = document.fullscreenElement;
+  if (fs && fs.classList && fs.classList.contains('file-viewer-wrap')) {
+    sincronizeazaNotiteSidebar(fs.id.replace('viewer-', ''));
+  }
+}
+
+function construiesteNotite(data) {
+  const panou = document.getElementById('panou-notite'), gol = document.getElementById('notite-gol');
+  const total = data.notite_libere.length + data.highlights.reduce((s, h) => s + h.notite.length, 0);
+  panou.querySelectorAll('.notita-card').forEach(el => el.remove());
+  if (total === 0) { gol.style.display = 'block'; return; }
+  gol.style.display = 'none';
+  data.highlights.forEach(h => { h.notite.forEach(n => panou.appendChild(creeazaCardNotita(n, h.text_selectat, h.id))); });
+  data.notite_libere.forEach(n => panou.appendChild(creeazaCardNotita(n, null, null)));
+}
+
+function flashElement(el) {
+  if (!el) return;
+  el.classList.remove('hl-flash'); void el.offsetWidth; el.classList.add('hl-flash');
+  el.addEventListener('animationend', () => el.classList.remove('hl-flash'), { once: true });
+}
+
+
+function creeazaCardNotita(n, refText, highlightId) {
+  const div = document.createElement('div');
+  div.className = 'notita-card' + (refText ? ' cu-ref' : '');
+  div.dataset.id = n.id;
+  if (refText) {
+    div.setAttribute('role', 'button');
+    div.setAttribute('tabindex', '0');
+    div.setAttribute('aria-label', 'Mergi la textul evidențiat pentru această notiță');
+    const ref = document.createElement('p');
+    ref.className = 'notita-ref';
+    ref.textContent = '📌 „' + refText.substring(0, 50) + (refText.length > 50 ? '…' : '') + '"';
+    div.appendChild(ref);
+  div.addEventListener('click', e => {
+      if (e.target.closest('.notita-actions')) return;
+
+      function scrollLaHighlight() {
+        const el = document.querySelector('.hl-mark[data-id="' + highlightId + '"]') ||
+                   document.querySelector('span[data-hl-id="' + highlightId + '"]') ||
+                   document.querySelector('.hl-pdf-anchor[data-id="' + highlightId + '"]');
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          flashElement(el);
+          return true;
+        }
+        return false;
+      }
+
+      // Dacă highlight-ul e deja vizibil, scroll direct
+      if (scrollLaHighlight()) return;
+
+      // Nu e vizibil — trebuie să deschidem viewer-ul
+      fetch('/highlight/' + LECTIE_ID + '/').then(r => r.json()).then(data => {
+        const hl = data.highlights.find(h => h.id == highlightId);
+        if (!hl) return;
+
+        if (hl.sursa === 'lectie') {
+          const continut = document.getElementById('continut-lectie');
+          if (continut) continut.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+
+        // Găsim materialul exact. Pentru notițele noi, sursa are forma pdf:ID sau docx:ID.
+        const baza = sursaBaza(hl.sursa);
+        const materialDinSursa = sursaMaterialId(hl.sursa);
+        let targetIds = [];
+
+        if (materialDinSursa && document.getElementById('viewer-' + materialDinSursa)) {
+          targetIds = [materialDinSursa];
+        } else {
+          // Compatibilitate pentru notițele vechi: deschidem materialele de același tip până găsim evidențierea.
+          document.querySelectorAll('.file-viewer-wrap').forEach(v => {
+            if (v.dataset.type === baza) targetIds.push(v.id.replace('viewer-', ''));
+          });
+        }
+
+        if (!targetIds.length) return;
+
+        targetIds.forEach(targetId => {
+          const viewer = document.getElementById('viewer-' + targetId);
+          if (viewer && viewer.style.display === 'none') {
+            toggleViewer(targetId);
+          }
+        });
+
+        // Scroll după ce materialul se încarcă și evidențierile sunt reaplicate.
+        let attempts = 0;
+        const interval = setInterval(() => {
+          attempts++;
+          if (scrollLaHighlight() || attempts > 30) {
+            clearInterval(interval);
+          }
+        }, 300);
+});
+    });
+    div.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        div.click();
+      }
+    });
+  }
+  const p = document.createElement('p');
+  p.textContent = n.text; div.appendChild(p);
+  const actions = document.createElement('div'); actions.className = 'notita-actions';
+  const btnEdit = document.createElement('button'); btnEdit.textContent = 'Editează';
+  btnEdit.onclick = () => { hlPendingNotitaId = n.id; hlPendingHighlightId = null; document.getElementById('notita-textarea').value = n.text; document.getElementById('notita-context').style.display = 'none'; document.getElementById('notita-modal').style.display = 'flex'; setTimeout(() => document.getElementById('notita-textarea').focus(), 50); };
+  const btnDel = document.createElement('button'); btnDel.textContent = 'Șterge';
+  btnDel.onclick = () => { confirmaActiune('Ești sigur că vrei să ștergi această notiță?', () => { fetch('/notita/sterge/', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify({ id: n.id }) }).then(() => reincarcaNotite()); }); };
+  actions.appendChild(btnEdit); actions.appendChild(btnDel); div.appendChild(actions);
+  return div;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  fetch('/highlight/' + LECTIE_ID + '/').then(r => r.json()).then(data => {
+    const lectieHighlights = data.highlights.filter(h => highlightEsteDinLectie(h));
+    reaplicaHighlightsIn(document.getElementById('continut-lectie'), lectieHighlights);
+    construiesteNotite(data);
+  });
+});
+
+let distrageriActiv = false;
+
+function toggleModDistrageri() {
+  distrageriActiv = !distrageriActiv;
+  document.body.classList.toggle('mod-fara-distrageri', distrageriActiv);
+
+  const navSidebar = document.querySelector('nav.container.nav');
+  if (navSidebar) navSidebar.style.display = distrageriActiv ? 'none' : '';
+
+  const gridDiv = document.getElementById('lectie-grid');
+  if (gridDiv) gridDiv.style.gridTemplateColumns = distrageriActiv ? '1fr' : '260px 1fr';
+
+  const asideLectii = document.querySelector('aside[aria-label="Lecțiile cursului"]');
+  if (asideLectii) asideLectii.style.display = distrageriActiv ? 'none' : '';
+
+  // Restaurează explicit main-content la dezactivare
+  const mainContent = document.querySelector('.main-content');
+  if (mainContent) {
+    mainContent.style.marginLeft = distrageriActiv ? '0' : '';
+    mainContent.style.maxWidth = distrageriActiv ? '100%' : '';
+  }
+
+  const breadcrumb = document.querySelector('nav[aria-label="Breadcrumb"]');
+  if (breadcrumb) breadcrumb.style.display = distrageriActiv ? 'none' : '';
+
+  const btn = document.getElementById('btn-distrageri');
+  if (btn) {
+    btn.classList.toggle('activ', distrageriActiv);
+    btn.setAttribute('aria-pressed', String(distrageriActiv));
+    btn.textContent = distrageriActiv ? '🔲 Revino' : '🔳 Fără distrageri';
+  }
+  if (distrageriActiv) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && distrageriActiv) toggleModDistrageri();
+});
+
+let rulerActiv = false;
+
+function toggleReadingRuler() {
+  rulerActiv = !rulerActiv;
+  const ruler = document.getElementById('reading-ruler');
+  const btn = document.getElementById('btn-ruler');
+  ruler.style.display = rulerActiv ? 'block' : 'none';
+  if (btn) {
+    btn.classList.toggle('activ', rulerActiv);
+    btn.setAttribute('aria-pressed', String(rulerActiv));
+  }
+  document.querySelectorAll('[id^="fs-ruler-"]').forEach(b => {
+    b.classList.toggle('on', rulerActiv);
+    b.setAttribute('aria-pressed', String(rulerActiv));
+  });
+}
+
+document.addEventListener('mousemove', e => {
+  if (!rulerActiv) return;
+  const ruler = document.getElementById('reading-ruler');
+  if (ruler) ruler.style.top = (e.clientY - 24) + 'px';
+});
+
+</script>
+
+<div id="study-popup-mini"
+     style="display:none; position:fixed; bottom:24px; right:24px; z-index:9998;
+            width:64px; height:64px; border-radius:50%; background:#f59e0b;
+            align-items:center; justify-content:center; cursor:pointer;
+            box-shadow:0 4px 16px rgba(245,158,11,0.4);"
+     aria-label="Timer activ — apasă pentru a extinde" role="button" tabindex="0">
+  <span id="study-popup-mini-time"
+        style="font-size:0.72rem; font-weight:800; color:#111; font-variant-numeric:tabular-nums;">
+    25:00
+  </span>
+</div>
+
+<div id="study-popup-expanded"
+     style="display:none; position:fixed; bottom:24px; right:24px; z-index:9998;">
+  <div id="study-popup-card"
+       style="background:var(--card); border:1px solid var(--border); border-radius:16px;
+              padding:20px; width:300px; box-shadow:0 8px 32px rgba(0,0,0,0.14);">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; cursor:grab;" id="study-popup-drag-handle">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" stroke="#f59e0b" stroke-width="1.5"/>
+          <path d="M8 4.5v3.5l2 1.5" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span style="font-size:0.85rem; font-weight:700; color:var(--text);">Spațiu de studiu</span>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button onmousedown="event.stopPropagation()" onclick="togglePopupExpanded()" aria-label="Minimizează"
+        style="background:none; border:none; cursor:pointer; color:var(--muted); font-size:1rem; padding:2px 6px;">−</button>
+        <button onmousedown="event.stopPropagation()" onclick="inchidePopup()" aria-label="Închide timer"
+        style="background:none; border:none; cursor:pointer; color:var(--muted); font-size:1rem; padding:2px 6px;">✕</button>
+    </div>
+    </div>
+<div style="display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:20px;">
+        <div style="position:relative; width:120px; height:120px;">
+        <svg viewBox="0 0 120 120" width="120" height="120" style="position:absolute; top:0; left:0; transform:rotate(-90deg);" aria-hidden="true">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--border)" stroke-width="7"/>
+          <circle id="popup-ring" cx="60" cy="60" r="50"
+                  fill="none" stroke="#f59e0b" stroke-width="7" stroke-linecap="round"
+                  stroke-dasharray="314.16" stroke-dashoffset="0"
+                  style="transition: stroke-dashoffset 1s linear, stroke .4s;"/>
+        </svg>
+        <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+          <span id="popup-time" style="font-size:1.6rem; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums;" aria-live="off">25:00</span>
+          <span id="popup-phase" style="font-size:0.65rem; color:var(--muted);">sesiune focus</span>
+        </div>
+      </div>
+      <p id="popup-status" style="font-size:0.8rem; color:var(--muted); text-align:center; margin:0 0 12px 0;" aria-live="polite"></p>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:center; align-items:center;"> 
+      <button id="popup-btn-main" onclick="popupToggle()"
+    style="display:inline-flex; align-items:center; justify-content:center;
+           min-width:110px; padding:7px 20px; height:36px; border-radius:999px; border:none;
+           background:linear-gradient(135deg, #f59e0b, #fb7185);
+           color:#fff; font-weight:700; cursor:pointer; font-size:0.82rem;
+           box-shadow:0 2px 8px rgba(245,158,11,0.4); transition:all .2s ease;">
+  Start
+</button>
+  <button onclick="popupReset()"
+          style="padding:7px 20px; height:36px; border-radius:999px; border:1px solid var(--border);
+                 background:var(--bg); color:var(--text); cursor:pointer; font-size:0.82rem;
+                 font-weight:600;">Reset</button>
+</div>
+  </div>
+</div>
+
+<script>
+const POPUP_CIRC = 2 * Math.PI * 50;
+let popupState = null;
+let popupDragging = false, popupDragOffX = 0, popupDragOffY = 0;
+const popupExp = document.getElementById('study-popup-expanded');
+const popupMini = document.getElementById('study-popup-mini');
+const dragHandle = document.getElementById('study-popup-drag-handle');
+let popupIsExpanded = false;
+let _lastToggle = 0;
+
+function anuntaStatus(mesaj) {
+  const el = document.getElementById('aria-status');
+  if (!el) return;
+  el.textContent = '';
+  setTimeout(() => { el.textContent = mesaj; }, 50);
+}
+
+function initPopupState() {
+  if (!popupState) {
+    popupState = { focusDuration: 25*60, remaining: 25*60, running: false, interval: null, mode: 'focus' };
+  }
+}
+
+function togglePopupExpanded() {
+  const now = Date.now();
+  if (now - _lastToggle < 300) return;
+  _lastToggle = now;
+    console.log('toggle apelat, popupIsExpanded:', popupIsExpanded);
+  if (popupIsExpanded) {
+    popupIsExpanded = false;
+    popupExp.style.cssText = 'display:none; position:fixed; bottom:24px; right:24px; z-index:9998;';
+    popupMini.style.display = 'flex';
+  } else {
+    popupIsExpanded = true;
+    popupMini.style.display = 'none';
+popupExp.style.cssText = 'display:block; position:fixed; bottom:24px; right:24px; z-index:9998; width:300px;';  }
+renderPopup();
+}
+
+popupMini.addEventListener('click', function(e) {
+  e.stopPropagation();
+  togglePopupExpanded();
+});
+
+function deschidePopup(durata, mod) {
+  initPopupState();
+  if (durata) { popupState.focusDuration = durata * 60; popupState.remaining = durata * 60; }
+  popupState.mode = mod || 'focus';
+  popupIsExpanded = true;
+  popupMini.style.display = 'none';
+popupExp.style.cssText = 'display:block; position:fixed; bottom:24px; right:24px; z-index:9998; width:300px;';  popupIsExpanded = true;
+  renderPopup();
+}
+
+function inchidePopup() {
+  popupIsExpanded = false;
+  if (popupState) { clearInterval(popupState.interval); popupState.running = false; }
+  popupMini.style.display = 'none';
+  popupExp.style.display = 'none';
+}
+
+function renderPopup() {
+  initPopupState();
+  const s = popupState;
+  const pd = s.mode === 'break' ? 5*60 : s.focusDuration;
+  const fmt = sec => String(Math.floor(sec/60)).padStart(2,'0') + ':' + String(sec%60).padStart(2,'0');
+  const ring = document.getElementById('popup-ring');
+  const timeEl = document.getElementById('popup-time');
+  const miniEl = document.getElementById('study-popup-mini-time');
+  const phaseEl = document.getElementById('popup-phase');
+  const statusEl = document.getElementById('popup-status');
+  const mainBtn = document.getElementById('popup-btn-main');
+  if (ring) { ring.style.strokeDashoffset = POPUP_CIRC * (1 - s.remaining/pd); ring.setAttribute('stroke', s.mode === 'break' ? '#10b981' : '#f59e0b'); }
+  if (timeEl) timeEl.textContent = fmt(s.remaining);
+  if (miniEl) miniEl.textContent = fmt(s.remaining);
+  if (phaseEl) phaseEl.textContent = s.mode === 'break' ? 'pauză' : 'sesiune focus';
+  if (statusEl) statusEl.textContent = s.running ? (s.mode === 'break' ? 'Pauză activă.' : 'Sesiune activă.') : 'Apasă Start.';
+  
+  if (mainBtn) {
+  mainBtn.textContent = s.running ? 'Pauză' : 'Start';
+
+  if (s.running) {
+    mainBtn.style.background = 'var(--bg)';
+    mainBtn.style.color = 'var(--text)';
+    mainBtn.style.border = '1px solid var(--border)';
+    mainBtn.style.boxShadow = 'none';
+  } else {
+    mainBtn.style.background = 'linear-gradient(135deg, #f59e0b, #fb7185)';
+    mainBtn.style.color = '#fff';
+    mainBtn.style.border = 'none';
+    mainBtn.style.boxShadow = '0 2px 8px rgba(245,158,11,0.4)';
+  }
+}
+}
+
+function popupStart() {
+  initPopupState();
+  const s = popupState;
+  if (s.running) return;
+  s.running = true;
+  s.interval = setInterval(() => {
+    s.remaining -= 1;
+    if (s.remaining <= 0) {
+      s.running = false; clearInterval(s.interval);
+      if (s.mode === 'focus') { s.mode = 'break'; s.remaining = 5*60; }
+      else { s.mode = 'focus'; s.remaining = s.focusDuration; }
+    }
+    renderPopup();
+  }, 1000);
+  renderPopup();
+}
+function popupToggle() {
+  initPopupState();
+  if (popupState.running) popupPause();
+  else popupStart();
+}
+function popupPause() { initPopupState(); popupState.running = false; clearInterval(popupState.interval); renderPopup(); }
+function popupReset() { initPopupState(); popupState.running = false; clearInterval(popupState.interval); popupState.remaining = popupState.focusDuration; popupState.mode = 'focus'; renderPopup(); }
+
+if (dragHandle) {
+  dragHandle.addEventListener('mousedown', e => {
+    popupDragging = true;
+    const rect = popupExp.getBoundingClientRect();
+    popupDragOffX = e.clientX - rect.left;
+    popupDragOffY = e.clientY - rect.top;
+    popupExp.style.right = 'auto'; popupExp.style.bottom = 'auto';
+    dragHandle.style.cursor = 'grabbing';
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!popupDragging) return;
+    popupExp.style.left = (e.clientX - popupDragOffX) + 'px';
+    popupExp.style.top = (e.clientY - popupDragOffY) + 'px';
+  });
+  document.addEventListener('mouseup', () => { popupDragging = false; if (dragHandle) dragHandle.style.cursor = 'grab'; });
+}
+
+var ytPlayers = {}, ytPending = {};
+
+function inicializeazaYTPlayer(id, ytUrl) {
+  var regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
+  var m = ytUrl ? ytUrl.match(regExp) : null;
+  if (!m || m[2].length !== 11) return;
+  var videoId = m[2];
+  if (window.YT && window.YT.Player) { creeazaYTPlayer(id, videoId); }
+  else { ytPending[id] = videoId; }
+}
+
+function parseVTT(vttText) {
+  var cues = [];
+  vttText.split(/\n\n+/).forEach(function(block) {
+    var lines = block.trim().split('\n');
+    var timeLine = lines.find(function(l) { return l.includes('-->'); });
+    if (!timeLine) return;
+    var times = timeLine.split('-->');
+    var start = vttTimeToSec(times[0].trim());
+    var end = vttTimeToSec(times[1].trim().split(' ')[0]);
+    var text = lines.filter(function(l) { return !l.includes('-->') && l !== '' && !/^\d+$/.test(l) && !l.startsWith('WEBVTT'); })
+      .join(' ').replace(/<[^>]+>/g, '').trim();
+    if (text) cues.push({ start: start, end: end, text: text });
+  });
+  return cues;
+}
+
+function vttTimeToSec(t) {
+  var parts = t.split(':');
+  return parts.length === 3
+    ? parseFloat(parts[0])*3600 + parseFloat(parts[1])*60 + parseFloat(parts[2])
+    : parseFloat(parts[0])*60 + parseFloat(parts[1]);
+}
+
+var ytSubIntervals = {};
+
+function pornesteSincronizareSubtitrari(id, vttUrl) {
+  fetch(vttUrl).then(function(r) { return r.text(); }).then(function(vttText) {
+    var cues = parseVTT(vttText);
+    if (!cues.length) return;
+    var subEl = document.getElementById('yt-sub-text-' + id);
+    if (!subEl) return;
+    if (ytSubIntervals[id]) clearInterval(ytSubIntervals[id]);
+    ytSubIntervals[id] = setInterval(function() {
+      var player = ytPlayers[id];
+      if (!player || typeof player.getCurrentTime !== 'function') return;
+      try {
+        var t = player.getCurrentTime();
+        var cue = null;
+        for (var i = 0; i < cues.length; i++) {
+          if (t >= cues[i].start && t <= cues[i].end) { cue = cues[i]; break; }
+        }
+        if (cue) { subEl.textContent = cue.text; subEl.style.display = 'inline-block'; }
+        else { subEl.style.display = 'none'; }
+      } catch(e) {}
+    }, 250);
+  });
+}
+
+function creeazaYTPlayer(id, videoId) {
+  var container = document.getElementById('yt-player-' + id);
+  var ytUrl = container ? container.dataset.ytUrl : '';
+  var vttUrl = container ? container.dataset.vttUrl : '';
+  ytPlayers[id] = new YT.Player('yt-player-' + id, {
+    videoId: videoId,
+    playerVars: { rel: 0, cc_load_policy: 1 },
+    events: {
+      onReady: function() {
+        if (vttUrl) pornesteSincronizareSubtitrari(id, vttUrl);
+      },
+      onError: function() {
+        var viewer = document.getElementById('viewer-' + id);
+        if (!viewer) return;
+        viewer.innerHTML = '<div style="padding:40px 24px; text-align:center; background:var(--card); border:1px solid var(--border); border-top:none; border-radius:0 0 14px 14px;">' +
+          '<p style="font-size:0.95rem; font-weight:600; color:var(--text); margin:0 0 6px;">Acest video nu poate fi redat aici</p>' +
+          '<p style="font-size:0.82rem; color:var(--muted); margin:0 0 20px;">Proprietarul a dezactivat redarea pe site-uri externe.</p>' +
+          '<a href="' + ytUrl + '" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:8px; padding:10px 20px; border-radius:999px; background:#f59e0b; color:#111; font-weight:700; font-size:0.875rem; text-decoration:none;">Vizionează pe YouTube ↗</a>' +
+          '</div>';
+      }
+    }
+  });
+}
+
+window.onYouTubeIframeAPIReady = function() {
+  Object.keys(ytPending).forEach(function(id) { creeazaYTPlayer(id, ytPending[id]); delete ytPending[id]; });
+};
+
+(function() {
+  var tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+})();
+
+function deschideIntrebareMaterial(matId, matTitlu, lectieId) {
+  const form = document.getElementById('q-form-mat-' + matId);
+  if (!form) return;
+  form.style.display = form.style.display === 'none' ? 'none' : 'none';
+  form.style.display = 'block';
+  setTimeout(() => document.getElementById('q-text-mat-' + matId)?.focus(), 50);
+}
+
+function inchideQMaterial(matId) {
+  const form = document.getElementById('q-form-mat-' + matId);
+  if (form) form.style.display = 'none';
+}
+
+function trimiteQMaterial(matId, lectieId) {
+  const textarea = document.getElementById('q-text-mat-' + matId);
+  const err = document.getElementById('q-err-mat-' + matId);
+  const text = textarea?.value.trim();
+  if (!text) {
+    err.textContent = 'Scrie o întrebare înainte să trimiți.';
+    err.style.display = 'block';
+    return;
+  }
+  err.style.display = 'none';
+  fetch('/intrebare/adauga/', {
+    method: 'POST',
+headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },    body: JSON.stringify({ lectie_id: lectieId, material_id: parseInt(matId), text: text })
+  }).then(r => r.json()).then(d => {
+    if (d.ok) {
+      textarea.value = '';
+      const list = document.getElementById('q-list-mat-' + matId);
+      if (list) {
+        const card = document.createElement('div');
+        card.style.cssText = 'background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:0.82rem;margin-top:8px;color:var(--text);';
+        card.textContent = text;
+        const meta = document.createElement('p');
+        meta.style.cssText = 'font-size:0.72rem;color:var(--muted);margin:4px 0 0;';
+        meta.textContent = 'Tu · acum';
+        card.appendChild(meta);
+        list.appendChild(card);
+      }
+    } else {
+      err.textContent = 'Eroare la trimitere.';
+      err.style.display = 'block';
+    }
+  }).catch(() => {
+    err.textContent = 'Eroare de conexiune.';
+    err.style.display = 'block';
+  });
+}
+
+</script>
+<div id="reading-ruler"
+     style="display:none; position:fixed; left:0; right:0; height:48px;
+            pointer-events:none; z-index:9990;">
+</div>
+
+<style>
+.viewer-xlsx-area {
+  background: #f8fafc;
+  max-height: 640px;
+  overflow: auto;
+  padding: 18px;
+}
+.xlsx-viewer {
+  font-size: 14px;
+  color: var(--text);
+}
+.xlsx-sheet-name {
+  display: inline-flex;
+  margin-bottom: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(245,158,11,0.12);
+  color: #854F0B;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.xlsx-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.xlsx-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: inherit;
+}
+.xlsx-table th,
+.xlsx-table td {
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text);
+}
+.xlsx-table th {
+  background: rgba(245,158,11,0.10);
+  font-weight: 800;
+}
+.xlsx-table tr:nth-child(even) td {
+  background: rgba(15,23,42,0.025);
+}
+.xlsx-note {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.file-viewer-wrap:fullscreen .viewer-xlsx-area,
+.file-viewer-wrap:-webkit-full-screen .viewer-xlsx-area {
+  flex: 1;
+  max-height: none;
+}
+.high-contrast .viewer-xlsx-area,
+.viewer-xlsx-area.high-contrast {
+  background: #000 !important;
+  color: #fff !important;
+}
+.viewer-xlsx-area.high-contrast .xlsx-viewer,
+.viewer-xlsx-area.high-contrast .xlsx-table-wrap,
+.viewer-xlsx-area.high-contrast .xlsx-table,
+.viewer-xlsx-area.high-contrast .xlsx-table tbody,
+.viewer-xlsx-area.high-contrast .xlsx-table tr,
+.viewer-xlsx-area.high-contrast .xlsx-table th,
+.viewer-xlsx-area.high-contrast .xlsx-table td,
+.high-contrast .xlsx-table th,
+.high-contrast .xlsx-table td {
+  color: #fff !important;
+  border-color: #fff !important;
+  background: #000 !important;
+}
+.viewer-xlsx-area.high-contrast .xlsx-table th,
+.high-contrast .xlsx-table th {
+  color: #fde68a !important;
+  font-weight: 800 !important;
+}
+.viewer-xlsx-area.high-contrast .xlsx-sheet-name,
+.high-contrast .xlsx-sheet-name {
+  background: #fde68a !important;
+  color: #000 !important;
+}
+.viewer-xlsx-area.high-contrast .xlsx-note,
+.high-contrast .xlsx-note {
+  color: #fff !important;
+}
+</style>
+
+<style>
+/* FIX CURAT PDF + PPTX ZOOM */
+
+/* PDF fullscreen: zona de PDF trebuie să poată derula */
+.file-viewer-wrap.is-fullscreen[data-type="pdf"] .viewer-canvas-area {
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+
+/* PPTX general */
+.file-viewer-wrap[data-type="pptx"] .viewer-pptx-area {
+  background: #f8fafc !important;
+  overflow: auto !important;
+}
+
+.file-viewer-wrap[data-type="pptx"] .pptx-normal-viewer {
+  width: 100% !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 14px !important;
+}
+
+.file-viewer-wrap[data-type="pptx"] .pptx-top-controls {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 30 !important;
+  margin: 0 auto 12px !important;
+  background: rgba(248, 250, 252, 0.94) !important;
+  backdrop-filter: blur(6px);
+}
+
+.file-viewer-wrap[data-type="pptx"] .pptx-stage {
+  flex: 0 0 auto !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  margin: 0 auto !important;
+  overflow: visible !important;
+}
+
+.file-viewer-wrap[data-type="pptx"] .pptx-slide-card {
+  width: 960px !important;
+  height: 540px !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+  transform-origin: top center !important;
+}
+
+/* Normal view: să nu rămână pagină infinită sub PPT */
+.file-viewer-wrap:not(.is-fullscreen)[data-type="pptx"] .viewer-pptx-area {
+  max-height: 760px !important;
+  overflow: auto !important;
+}
+
+/* Normal view: PDF și DOCX nu trebuie să crească nelimitat cardul, ci să deruleze intern */
+.file-viewer-wrap:not(.is-fullscreen)[data-type="pdf"] .viewer-canvas-area {
+  max-height: 760px !important;
+  overflow: auto !important;
+  display: block !important;
+  text-align: center !important;
+}
+
+.file-viewer-wrap:not(.is-fullscreen)[data-type="docx"] .viewer-docx-area {
+  max-height: 760px !important;
+  overflow: auto !important;
+}
+
+
+/* Fullscreen PPTX: doar zona centrală derulează */
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .fs-layout {
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .fs-content {
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .viewer-pptx-area {
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+  padding: 18px 24px 100px !important;
+  box-sizing: border-box !important;
+}
+
+/* La zoom mare, PPTX devine mod de citire, nu slide forțat 16:9 */
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-slide-card.pptx-reading-mode {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  transform: none !important;
+  overflow: visible !important;
+  justify-content: flex-start !important;
+  padding: 2em 2.7em !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-slide-card.pptx-reading-mode h2 {
+  margin-bottom: 0.75em !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-slide-card.pptx-reading-mode ul {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-slide-card.pptx-reading-mode li {
+  margin-bottom: 0.6em !important;
+}
+
+/* Scroll real pentru PPTX la zoom mare în fullscreen */
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .viewer-pptx-area {
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-normal-viewer {
+  min-height: max-content !important;
+  height: auto !important;
+  padding-bottom: 160px !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-stage {
+  height: auto !important;
+  min-height: max-content !important;
+  margin-bottom: 160px !important;
+}
+
+.file-viewer-wrap.is-fullscreen[data-type="pptx"] .pptx-slide-card.pptx-reading-mode {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+</style>
+
+<script>
+/* FIX CURAT: zoom PDF + PPTX */
+
+window.cleanupPPTXWhitespace = function(id) {
+  return;
+};
+
+function fixPPTXFullscreenScroll(id) {
+  const wrap = document.getElementById('viewer-' + id);
+  const area = document.getElementById('pptx-area-' + id);
+  if (!wrap || !area) return;
+
+  const isFs = document.fullscreenElement === wrap || wrap.classList.contains('is-fullscreen');
+  if (!isFs) return;
+
+  const tabs = wrap.querySelector('.viewer-tabs');
+  const toolbar = wrap.querySelector('.viewer-toolbar');
+  const tabsH = tabs ? tabs.getBoundingClientRect().height : 0;
+  const toolbarH = toolbar ? toolbar.getBoundingClientRect().height : 0;
+  const disponibil = Math.max(260, window.innerHeight - tabsH - toolbarH);
+
+  const layout = wrap.querySelector('.fs-layout');
+  const content = wrap.querySelector('.fs-content');
+
+  if (layout) {
+    layout.style.height = disponibil + 'px';
+    layout.style.maxHeight = disponibil + 'px';
+    layout.style.overflow = 'hidden';
+  }
+
+  if (content) {
+    content.style.height = disponibil + 'px';
+    content.style.maxHeight = disponibil + 'px';
+    content.style.overflow = 'hidden';
+  }
+
+  area.style.height = disponibil + 'px';
+  area.style.maxHeight = disponibil + 'px';
+  area.style.minHeight = '0';
+  area.style.overflowY = 'auto';
+  area.style.overflowX = 'auto';
+  area.style.scrollBehavior = 'auto';
+  area.setAttribute('tabindex', '0');
+
+  if (wrap.dataset.pptxScrollBound === '1') return;
+  wrap.dataset.pptxScrollBound = '1';
+
+  wrap.addEventListener('wheel', function(e) {
+    const stillFs = document.fullscreenElement === wrap || wrap.classList.contains('is-fullscreen');
+    if (!stillFs) return;
+
+    if (e.target.closest('.fs-sidebar')) return;
+
+    const pptxArea = document.getElementById('pptx-area-' + id);
+    if (!pptxArea) return;
+
+    e.preventDefault();
+    pptxArea.scrollTop += e.deltaY;
+    pptxArea.scrollLeft += e.deltaX;
+  }, { passive: false });
+
+  wrap.addEventListener('keydown', function(e) {
+    const stillFs = document.fullscreenElement === wrap || wrap.classList.contains('is-fullscreen');
+    if (!stillFs) return;
+
+    const pptxArea = document.getElementById('pptx-area-' + id);
+    if (!pptxArea) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      pptxArea.scrollTop += 80;
+    }
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      pptxArea.scrollTop -= 80;
+    }
+
+    if (e.key === 'PageDown') {
+      e.preventDefault();
+      pptxArea.scrollTop += pptxArea.clientHeight * 0.8;
+    }
+
+    if (e.key === 'PageUp') {
+      e.preventDefault();
+      pptxArea.scrollTop -= pptxArea.clientHeight * 0.8;
+    }
+
+    if (e.key === 'Home') {
+      e.preventDefault();
+      pptxArea.scrollTop = 0;
+    }
+
+    if (e.key === 'End') {
+      e.preventDefault();
+      pptxArea.scrollTop = pptxArea.scrollHeight;
+    }
+  });
+}
+
+window.updatePPTXVisuals = function(id) {
+  const s = VS[id];
+  if (!s) return;
+
+  const wrap = document.getElementById('viewer-' + id);
+  const area = document.getElementById('pptx-area-' + id);
+  const content = document.getElementById('pptx-content-' + id);
+  const stage = content ? content.querySelector('.pptx-stage') : null;
+  const controls = content ? content.querySelector('.pptx-top-controls') : null;
+  const card = document.getElementById('pptx-slide-card-' + id);
+
+  if (!wrap || !area || !content || !stage || !card) return;
+
+  const BASE_W = 960;
+  const BASE_H = 540;
+
+  const zoom = Math.max(0.5, Math.min(3, s.pptxZoom || s.zoom || 1));
+  const textScale = Math.max(0.7, Math.min(1.8, s.pptxTextScale || s.textZoom || 1));
+  const isFs = document.fullscreenElement === wrap || wrap.classList.contains('is-fullscreen');
+
+  /*
+    La zoom mare în fullscreen:
+    nu mai mărim dreptunghiul 16:9,
+    ci facem card de citire cu text mare și scroll vertical.
+  */
+  const readingMode = isFs && zoom > 1.25;
+
+  if (readingMode) {
+    const readableW = Math.min(900, Math.max(520, area.clientWidth - 90));
+
+    card.classList.add('pptx-reading-mode');
+
+    card.style.width = readableW + 'px';
+    card.style.height = 'auto';
+    card.style.minHeight = '0';
+    card.style.maxHeight = 'none';
+    card.style.transform = 'none';
+    card.style.fontSize = Math.round(16 * zoom * textScale) + 'px';
+    card.style.overflow = 'visible';
+
+    stage.style.width = readableW + 'px';
+    stage.style.height = 'auto';
+    stage.style.maxWidth = 'none';
+    stage.style.flex = '0 0 auto';
+    stage.style.alignItems = 'flex-start';
+    stage.style.justifyContent = 'center';
+
+    content.style.minWidth = '0';
+    content.style.width = '100%';
+
+    area.style.overflowY = 'auto';
+    area.style.overflowX = 'hidden';
+  } else {
+    card.classList.remove('pptx-reading-mode');
+
+    let fit = 1;
+
+    if (isFs) {
+      const controlsH = controls ? controls.getBoundingClientRect().height : 0;
+      const availW = Math.max(320, area.clientWidth - 56);
+      const availH = Math.max(260, area.clientHeight - controlsH - 54);
+      fit = Math.min(availW / BASE_W, availH / BASE_H);
+    } else {
+      const availW = Math.max(320, area.clientWidth - 56);
+      fit = Math.min(1, availW / BASE_W);
+    }
+
+    fit = Math.max(0.45, fit);
+
+    const scale = fit * zoom;
+    const visualW = Math.round(BASE_W * scale);
+    const visualH = Math.round(BASE_H * scale);
+
+    card.style.width = BASE_W + 'px';
+    card.style.height = BASE_H + 'px';
+    card.style.minHeight = '0';
+    card.style.maxHeight = 'none';
+    card.style.transform = 'scale(' + scale + ')';
+    card.style.transformOrigin = 'top center';
+    card.style.fontSize = Math.round(16 * textScale) + 'px';
+    card.style.overflow = 'hidden';
+
+    stage.style.width = visualW + 'px';
+    stage.style.height = visualH + 'px';
+    stage.style.maxWidth = 'none';
+    stage.style.flex = '0 0 auto';
+    stage.style.alignItems = 'flex-start';
+    stage.style.justifyContent = 'center';
+
+    content.style.minWidth = Math.max(area.clientWidth, visualW + 48) + 'px';
+
+    area.style.overflowY = 'auto';
+    area.style.overflowX = zoom > 1 ? 'auto' : 'hidden';
+  }
+
+  const percent = Math.round(zoom * 100);
+
+  const zd = document.getElementById('zoom-info-' + id);
+  if (zd) zd.textContent = percent + '%';
+
+  const zdFs = document.getElementById('fs-zoom-' + id);
+  if (zdFs) zdFs.textContent = percent + '%';
+
+  requestAnimationFrame(() => {
+  fixPPTXFullscreenScroll(id);
+
+  if (readingMode) {
+    area.scrollLeft = 0;
+  } else {
+    area.scrollLeft = Math.max(0, (area.scrollWidth - area.clientWidth) / 2);
+  }
+
+  area.focus();
+});
+};
+
+window.schimbaZoom = function(id, delta) {
+  const s = ensureViewerState(id);
+  const type = getViewerType(id);
+
+  const bf = document.getElementById('btn-fit-' + id);
+  if (bf) bf.classList.remove('activ');
+
+  if (type === 'pdf' && s.pdf) {
+    s.fitMode = false;
+
+    const currentZoom = s.scale ? (s.scale / 1.5) : 1;
+    const nextZoom = clampVal(currentZoom + delta, 0.5, 3);
+
+    s.scale = 1.5 * nextZoom;
+
+    if (document.fullscreenElement) {
+      ajusteazaFullscreen(id);
+    }
+
+    renderPDF(id);
+    updateZoomLabels(id, nextZoom);
+    return;
+  }
+
+  if (type === 'pptx') {
+    if (document.fullscreenElement) {
+      ajusteazaFullscreen(id);
+    }
+
+    s.zoom = clampVal((s.zoom || s.pptxZoom || 1) + delta, 0.5, 3);
+    s.pptxZoom = s.zoom;
+
+    updatePPTXVisuals(id);
+    return;
+  }
+
+  s.zoom = clampVal((s.zoom || 1) + delta, 0.5, 3);
+  applyMaterialVisuals(id);
+
+  if (document.fullscreenElement) {
+    ajusteazaFullscreen(id);
+  }
+};
+
+window.schimbaTextMaterial = function(id, delta) {
+  const s = ensureViewerState(id);
+  const type = getViewerType(id);
+
+  /*
+    La PDF, A+ / A- face tot zoom.
+    Nu încercăm să mărim doar textul PDF, pentru că PDF-ul este canvas + text layer.
+  */
+  if (type === 'pdf') {
+    schimbaZoom(id, delta > 0 ? 0.25 : -0.25);
+    return;
+  }
+
+  s.textZoom = clampVal((s.textZoom || 1) + delta * 0.12, 0.7, 1.8);
+
+  if (type === 'pptx') {
+    s.pptxTextScale = s.textZoom;
+    updatePPTXVisuals(id);
+    return;
+  }
+
+  applyMaterialVisuals(id);
+};
+</script>
+
+<style>
+/* FIX TABURI TRANSCRIERE — afișează corect transcrierea fiecărui material */
+.file-viewer-wrap .viewer-tab-panel {
+  display: none;
+}
+
+.file-viewer-wrap .viewer-tab-panel.activ {
+  display: block !important;
+}
+
+.file-viewer-wrap .viewer-tab-panel[id^="panel-text-"].activ {
+  display: block !important;
+  height: auto !important;
+  min-height: 120px !important;
+  max-height: none !important;
+  overflow: visible !important;
+  background: var(--card) !important;
+}
+
+.file-viewer-wrap .transcriere-text-area {
+  display: block !important;
+  height: auto !important;
+  max-height: 460px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 22px 28px !important;
+  color: var(--text) !important;
+  background: var(--card) !important;
+  font-size: 0.95rem !important;
+  line-height: 1.8 !important;
+}
+
+.file-viewer-wrap.is-fullscreen .viewer-tab-panel[id^="panel-text-"].activ {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+
+.file-viewer-wrap.is-fullscreen .viewer-tab-panel[id^="panel-text-"].activ .transcriere-text-area {
+  max-height: none !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+}
+</style>
+
+<script>
+/* FIX TTS + TRANSCRIERE — TTS citește doar materialul deschis */
+(function() {
+  window.__ttsMaterialCurent = null;
+
+  function textCurat(txt) {
+    return String(txt || '')
+      .replace(/^Text extras automat\.\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function viewerEsteDeschis(viewer) {
+    return viewer && window.getComputedStyle(viewer).display !== 'none';
+  }
+
+  function idDinViewer(viewer) {
+    return viewer && viewer.id ? viewer.id.replace('viewer-', '') : null;
+  }
+
+  function gasesteMaterialDeschis() {
+    const fs = document.fullscreenElement;
+    if (fs && fs.classList && fs.classList.contains('file-viewer-wrap')) {
+      return idDinViewer(fs);
+    }
+
+    const focusViewer = document.activeElement && document.activeElement.closest
+      ? document.activeElement.closest('.file-viewer-wrap')
+      : null;
+
+    if (viewerEsteDeschis(focusViewer)) {
+      return idDinViewer(focusViewer);
+    }
+
+    if (window.__ttsMaterialCurent) {
+      const memorat = document.getElementById('viewer-' + window.__ttsMaterialCurent);
+      if (viewerEsteDeschis(memorat)) {
+        return String(window.__ttsMaterialCurent);
+      }
+    }
+
+    const deschise = Array.from(document.querySelectorAll('.file-viewer-wrap'))
+      .filter(viewerEsteDeschis);
+
+    if (!deschise.length) return null;
+
+    let celMaiVizibil = null;
+    let distantaMinima = Infinity;
+
+    deschise.forEach(v => {
+      const r = v.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) return;
+
+      const dist = Math.abs(r.top - 140);
+      if (dist < distantaMinima) {
+        distantaMinima = dist;
+        celMaiVizibil = v;
+      }
+    });
+
+    return idDinViewer(celMaiVizibil || deschise[deschise.length - 1]);
+  }
+
+  function titluMaterial(id) {
+    const header = document.getElementById('mat-header-' + id);
+    const p = header ? header.querySelector('p') : null;
+    return textCurat(p ? p.innerText : '');
+  }
+
+  function transcriereMaterial(id) {
+    const panel = document.getElementById('panel-text-' + id);
+    const zona = panel ? panel.querySelector('.transcriere-text-area') : null;
+    return textCurat(zona ? zona.innerText : '');
+  }
+
+  function textDinViewer(id) {
+    const viewer = document.getElementById('viewer-' + id);
+    if (!viewer) return '';
+
+    const type = viewer.dataset.type;
+
+    if (type === 'pdf') {
+      const layer = document.getElementById('pdf-text-layer-' + id);
+      if (!layer) return '';
+      return textCurat(Array.from(layer.querySelectorAll('span')).map(s => s.textContent).join(' '));
+    }
+
+    if (type === 'docx') {
+      const el = document.getElementById('docx-content-' + id);
+      return textCurat(el ? el.innerText : '');
+    }
+
+    if (type === 'xlsx') {
+      const el = document.getElementById('xlsx-content-' + id);
+      return textCurat(el ? el.innerText : '');
+    }
+
+    if (type === 'pptx') {
+      const el = document.getElementById('pptx-content-' + id);
+      return textCurat(el ? el.innerText : '');
+    }
+
+    return '';
+  }
+
+  function textMaterialPentruTTS(id) {
+    const titlu = titluMaterial(id);
+    const transcriere = transcriereMaterial(id);
+    const fallbackViewer = textDinViewer(id);
+
+    const text = transcriere || fallbackViewer;
+
+    if (!text) return '';
+
+    return titlu ? (titlu + '. ' + text) : text;
+  }
+
+  function reseteazaButoaneTTS() {
+    const btn = document.getElementById('btn-tts');
+    if (btn) {
+      btn.classList.remove('activ');
+      btn.setAttribute('aria-pressed', 'false');
+      btn.textContent = '🔊 Ascultă';
+    }
+
+    document.querySelectorAll('[id^="fs-tts-"]').forEach(b => {
+      b.classList.remove('on');
+      b.setAttribute('aria-pressed', 'false');
+    });
+
+    document.querySelectorAll('[id^="btn-fs-tts-"]').forEach(b => {
+      b.classList.remove('activ');
+      b.setAttribute('aria-pressed', 'false');
+    });
+  }
+
+  function seteazaButoaneTTS(active, id) {
+    const btn = document.getElementById('btn-tts');
+    if (btn) {
+      btn.classList.toggle('activ', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.textContent = active ? '⏹ Oprește' : '🔊 Ascultă';
+    }
+
+    document.querySelectorAll('[id^="fs-tts-"]').forEach(b => {
+      b.classList.remove('on');
+      b.setAttribute('aria-pressed', 'false');
+    });
+
+    if (active && id) {
+      const fsBtn = document.getElementById('fs-tts-' + id);
+      if (fsBtn) {
+        fsBtn.classList.add('on');
+        fsBtn.setAttribute('aria-pressed', 'true');
+      }
+    }
+  }
+
+  /* Marchează ultimul viewer deschis ca material curent pentru TTS */
+  if (typeof window.toggleViewer === 'function' && !window.toggleViewer.__ttsFixed) {
+    const toggleViewerOriginal = window.toggleViewer;
+
+    window.toggleViewer = function(id) {
+      toggleViewerOriginal.apply(this, arguments);
+
+      const viewer = document.getElementById('viewer-' + id);
+      if (viewerEsteDeschis(viewer)) {
+        window.__ttsMaterialCurent = String(id);
+      }
+    };
+
+    window.toggleViewer.__ttsFixed = true;
+  }
+
+  /* Repară taburile: Vizualizare / Transcriere / Audio */
+  window.switchTab = function(id, tab) {
+    window.__ttsMaterialCurent = String(id);
+
+    ['view', 'text', 'audio'].forEach(t => {
+      const btn = document.getElementById('tab-' + t + '-' + id);
+      const panel = document.getElementById('panel-' + t + '-' + id);
+      const activ = t === tab;
+
+      if (btn) {
+        btn.classList.toggle('activ', activ);
+        btn.setAttribute('aria-selected', activ ? 'true' : 'false');
+      }
+
+      if (panel) {
+        panel.classList.toggle('activ', activ);
+        panel.hidden = !activ;
+        panel.style.display = activ ? 'block' : 'none';
+      }
+    });
+
+    if (tab === 'text') {
+      const panelText = document.getElementById('panel-text-' + id);
+      const zonaText = panelText ? panelText.querySelector('.transcriere-text-area') : null;
+
+      if (panelText) {
+        panelText.style.display = 'block';
+        panelText.style.height = 'auto';
+        panelText.style.minHeight = '120px';
+        panelText.style.overflow = 'visible';
+        panelText.hidden = false;
+      }
+
+      if (zonaText) {
+        zonaText.style.display = 'block';
+        zonaText.style.overflowY = 'auto';
+      }
+    }
+  };
+
+  /* TTS principal: citește materialul deschis; dacă nu e material deschis, citește lecția */
+  window.toggleTTS = function(id) {
+    const materialId = id || gasesteMaterialDeschis();
+
+    if (ttsActiv) {
+      window.speechSynthesis.cancel();
+      ttsActiv = false;
+      reseteazaButoaneTTS();
+      return;
+    }
+
+    let textDeCitit = '';
+
+    if (materialId) {
+      textDeCitit = textMaterialPentruTTS(materialId);
+      window.__ttsMaterialCurent = String(materialId);
+    } else {
+      const continut = document.getElementById('continut-lectie');
+      textDeCitit = textCurat(continut ? continut.innerText : '');
+    }
+
+    if (!textDeCitit) {
+      if (typeof anuntaStatus === 'function') {
+        anuntaStatus('Nu există text disponibil pentru citire.');
+      }
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+
+    utterance = new SpeechSynthesisUtterance(textDeCitit);
+    utterance.lang = 'ro-RO';
+    utterance.rate = 0.9;
+
+    utterance.onend = () => {
+      ttsActiv = false;
+      reseteazaButoaneTTS();
+    };
+
+    utterance.onerror = () => {
+      ttsActiv = false;
+      reseteazaButoaneTTS();
+    };
+
+    window.speechSynthesis.speak(utterance);
+    ttsActiv = true;
+    seteazaButoaneTTS(true, materialId);
+  };
+
+  /* TTS din fullscreen / Tools: citește explicit materialul respectiv */
+  window.fstoggleTTS = function(id) {
+    window.__ttsMaterialCurent = String(id);
+    window.toggleTTS(id);
+  };
+})();
+</script>
+
+<style>
+/* FIX TRANSCRIERE — tabul trebuie să se vadă clar */
+.file-viewer-wrap .viewer-tab-panel {
+  display: none;
+}
+
+.file-viewer-wrap .viewer-tab-panel.activ {
+  display: block !important;
+}
+
+.file-viewer-wrap .viewer-tab-panel[id^="panel-text-"].activ {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  height: auto !important;
+  min-height: 120px !important;
+  max-height: none !important;
+  overflow: visible !important;
+  background: var(--card) !important;
+  border-top: 1px solid var(--border) !important;
+}
+
+.file-viewer-wrap .viewer-tab-panel[id^="panel-text-"].activ .transcriere-text-area {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  height: auto !important;
+  max-height: 460px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 22px 28px !important;
+  color: var(--text) !important;
+  background: var(--card) !important;
+  font-size: 0.95rem !important;
+  line-height: 1.8 !important;
+}
+
+.file-viewer-wrap.is-fullscreen .viewer-tab-panel[id^="panel-text-"].activ {
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+}
+
+.file-viewer-wrap.is-fullscreen .viewer-tab-panel[id^="panel-text-"].activ .transcriere-text-area {
+  max-height: none !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+}
+</style>
+
+
+<script>
+/* FIX FINAL TABURI — transcrierea se afișează sigur pentru materialul apăsat */
+(function() {
+  function arataTabMaterial(id, tab) {
+    window.__ttsMaterialCurent = String(id);
+
+    const wrap = document.getElementById('viewer-' + id);
+    if (wrap) wrap.style.display = 'block';
+
+    ['view', 'text', 'audio'].forEach(t => {
+      const btn = document.getElementById('tab-' + t + '-' + id);
+      const panel = document.getElementById('panel-' + t + '-' + id);
+      const activ = t === tab;
+
+      if (btn) {
+        btn.classList.toggle('activ', activ);
+        btn.setAttribute('aria-selected', activ ? 'true' : 'false');
+      }
+
+      if (panel) {
+        panel.classList.toggle('activ', activ);
+        panel.hidden = !activ;
+        panel.removeAttribute('aria-hidden');
+
+        if (activ) {
+          panel.style.setProperty('display', 'block', 'important');
+          panel.style.setProperty('visibility', 'visible', 'important');
+          panel.style.setProperty('opacity', '1', 'important');
+          panel.style.setProperty('height', 'auto', 'important');
+          panel.style.setProperty('min-height', tab === 'text' ? '120px' : '0', 'important');
+          panel.style.setProperty('max-height', 'none', 'important');
+          panel.style.setProperty('overflow', tab === 'text' ? 'visible' : 'auto', 'important');
+        } else {
+          panel.style.setProperty('display', 'none', 'important');
+        }
+      }
+    });
+
+    if (tab === 'text') {
+      const panelText = document.getElementById('panel-text-' + id);
+      const zonaText = panelText ? panelText.querySelector('.transcriere-text-area') : null;
+
+      if (panelText) {
+        panelText.hidden = false;
+        panelText.classList.add('activ');
+        panelText.style.setProperty('display', 'block', 'important');
+        panelText.style.setProperty('visibility', 'visible', 'important');
+        panelText.style.setProperty('opacity', '1', 'important');
+        panelText.style.setProperty('height', 'auto', 'important');
+        panelText.style.setProperty('min-height', '120px', 'important');
+        panelText.style.setProperty('overflow', 'visible', 'important');
+        panelText.style.setProperty('background', 'var(--card)', 'important');
+        panelText.style.setProperty('border-top', '1px solid var(--border)', 'important');
+      }
+
+      if (zonaText) {
+        zonaText.style.setProperty('display', 'block', 'important');
+        zonaText.style.setProperty('visibility', 'visible', 'important');
+        zonaText.style.setProperty('opacity', '1', 'important');
+        zonaText.style.setProperty('height', 'auto', 'important');
+        zonaText.style.setProperty('max-height', '460px', 'important');
+        zonaText.style.setProperty('overflow-y', 'auto', 'important');
+        zonaText.style.setProperty('overflow-x', 'hidden', 'important');
+        zonaText.style.setProperty('padding', '22px 28px', 'important');
+        zonaText.style.setProperty('color', 'var(--text)', 'important');
+        zonaText.style.setProperty('background', 'var(--card)', 'important');
+        zonaText.style.setProperty('font-size', '0.95rem', 'important');
+        zonaText.style.setProperty('line-height', '1.8', 'important');
+      }
+    }
+  }
+
+  window.switchTab = arataTabMaterial;
+
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest('.viewer-tab-btn');
+    if (!btn || !btn.id) return;
+
+    const match = btn.id.match(/^tab-(view|text|audio)-(.+)$/);
+    if (!match) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const tab = match[1];
+    const id = match[2];
+
+    arataTabMaterial(id, tab);
+  }, true);
+})();
+</script>
+
+
+
+<style>
+/* FIX FINAL REAL TRANSCRIERE — nu mai depinde de panelul ascuns */
+.transcriere-forced-box {
+  display: none;
+  margin: 0;
+  padding: 22px 28px;
+  background: var(--card);
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  font-size: 0.95rem;
+  line-height: 1.8;
+  max-height: 520px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.transcriere-forced-box p {
+  margin-top: 0;
+}
+
+.file-viewer-wrap.is-fullscreen .transcriere-forced-box {
+  height: 100%;
+  max-height: none;
+  overflow-y: auto;
+}
+</style>
+
+<script>
+/* FIX FINAL REAL — taburile Vizualizare/Transcriere/Audio + TTS pe materialul deschis */
+(function() {
+  function isViewerOpen(viewer) {
+    return viewer && window.getComputedStyle(viewer).display !== 'none';
+  }
+
+  function cleanText(txt) {
+    return String(txt || '')
+      .replace(/^Text extras automat\.\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function getViewerIdFromButton(btn) {
+    if (!btn || !btn.id) return null;
+    const match = btn.id.match(/^tab-(view|text|audio)-(.+)$/);
+    return match ? { tab: match[1], id: match[2] } : null;
+  }
+
+  function ensureForcedBox(id) {
+    const viewer = document.getElementById('viewer-' + id);
+    if (!viewer) return null;
+
+    let box = viewer.querySelector('.transcriere-forced-box');
+    if (box) return box;
+
+    box = document.createElement('div');
+    box.className = 'transcriere-forced-box';
+    box.id = 'transcriere-forced-' + id;
+
+    const tabs = viewer.querySelector('.viewer-tabs');
+    if (tabs) {
+      tabs.insertAdjacentElement('afterend', box);
+    } else {
+      viewer.insertBefore(box, viewer.firstChild);
+    }
+
+    return box;
+  }
+
+  function getTranscriereHtml(id) {
+    const panel = document.getElementById('panel-text-' + id);
+    const zona = panel ? panel.querySelector('.transcriere-text-area') : null;
+
+    if (zona && cleanText(zona.innerText)) {
+      return zona.innerHTML;
+    }
+
+    return '<p style="margin:0;color:var(--muted);">Nu există transcriere disponibilă pentru acest material.</p>';
+  }
+
+  function setActiveButton(id, tab) {
+    ['view', 'text', 'audio'].forEach(t => {
+      const btn = document.getElementById('tab-' + t + '-' + id);
+      if (!btn) return;
+      const active = t === tab;
+      btn.classList.toggle('activ', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+
+  function setPanelVisibility(id, tab) {
+    const forcedBox = ensureForcedBox(id);
+
+    ['view', 'text', 'audio'].forEach(t => {
+      const panel = document.getElementById('panel-' + t + '-' + id);
+      if (!panel) return;
+
+      const active = t === tab;
+
+      panel.classList.toggle('activ', active);
+      panel.hidden = !active;
+
+      if (tab === 'text') {
+        /*
+          La transcriere ascundem panelul original și afișăm copia sigură,
+          ca să nu mai fie afectată de CSS-ul viewerului / fullscreenului.
+        */
+        panel.style.setProperty('display', 'none', 'important');
+      } else {
+        panel.style.setProperty('display', active ? 'block' : 'none', 'important');
+        panel.style.setProperty('visibility', active ? 'visible' : 'hidden', 'important');
+        panel.style.setProperty('opacity', active ? '1' : '0', 'important');
+      }
+    });
+
+    if (forcedBox) {
+      if (tab === 'text') {
+        forcedBox.innerHTML = getTranscriereHtml(id);
+        forcedBox.style.setProperty('display', 'block', 'important');
+        forcedBox.style.setProperty('visibility', 'visible', 'important');
+        forcedBox.style.setProperty('opacity', '1', 'important');
+      } else {
+        forcedBox.innerHTML = '';
+        forcedBox.style.setProperty('display', 'none', 'important');
+      }
+    }
+  }
+
+  window.switchTab = function(id, tab) {
+    window.__ttsMaterialCurent = String(id);
+
+    const viewer = document.getElementById('viewer-' + id);
+    if (viewer) {
+      viewer.style.display = 'block';
+      viewer.dataset.activeTab = tab;
+    }
+
+    setActiveButton(id, tab);
+    setPanelVisibility(id, tab);
+  };
+
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest('.viewer-tab-btn');
+    const data = getViewerIdFromButton(btn);
+    if (!data) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    window.switchTab(data.id, data.tab);
+  }, true);
+
+  /*
+    Când se deschide viewerul, memorăm materialul curent
+    și ne asigurăm că tabul Vizualizare e inițial corect.
+  */
+  if (typeof window.toggleViewer === 'function' && !window.toggleViewer.__finalRealPatch) {
+    const originalToggleViewer = window.toggleViewer;
+
+    window.toggleViewer = function(id) {
+      originalToggleViewer.apply(this, arguments);
+
+      const viewer = document.getElementById('viewer-' + id);
+      if (isViewerOpen(viewer)) {
+        window.__ttsMaterialCurent = String(id);
+        if (!viewer.dataset.activeTab) {
+          window.switchTab(id, 'view');
+        }
+      }
+    };
+
+    window.toggleViewer.__finalRealPatch = true;
+  }
+
+  function getOpenMaterialId() {
+    const fs = document.fullscreenElement;
+    if (fs && fs.classList && fs.classList.contains('file-viewer-wrap')) {
+      return fs.id.replace('viewer-', '');
+    }
+
+    if (window.__ttsMaterialCurent) {
+      const remembered = document.getElementById('viewer-' + window.__ttsMaterialCurent);
+      if (isViewerOpen(remembered)) return String(window.__ttsMaterialCurent);
+    }
+
+    const opened = Array.from(document.querySelectorAll('.file-viewer-wrap')).filter(isViewerOpen);
+    if (!opened.length) return null;
+
+    let best = opened[0];
+    let bestScore = Infinity;
+
+    opened.forEach(v => {
+      const r = v.getBoundingClientRect();
+      const visible = r.bottom > 0 && r.top < window.innerHeight;
+      const score = visible ? Math.abs(r.top - 120) : 999999;
+      if (score < bestScore) {
+        bestScore = score;
+        best = v;
+      }
+    });
+
+    return best.id.replace('viewer-', '');
+  }
+
+  function getMaterialTitle(id) {
+    const header = document.getElementById('mat-header-' + id);
+    const p = header ? header.querySelector('p') : null;
+    return cleanText(p ? p.innerText : '');
+  }
+
+  function getTranscriereText(id) {
+    const panel = document.getElementById('panel-text-' + id);
+    const zona = panel ? panel.querySelector('.transcriere-text-area') : null;
+    return cleanText(zona ? zona.innerText : '');
+  }
+
+  function getViewerText(id) {
+    const viewer = document.getElementById('viewer-' + id);
+    if (!viewer) return '';
+
+    const type = viewer.dataset.type;
+
+    if (type === 'pdf') {
+      const layer = document.getElementById('pdf-text-layer-' + id);
+      return cleanText(layer ? Array.from(layer.querySelectorAll('span')).map(s => s.textContent).join(' ') : '');
+    }
+
+    if (type === 'docx') {
+      const el = document.getElementById('docx-content-' + id);
+      return cleanText(el ? el.innerText : '');
+    }
+
+    if (type === 'xlsx') {
+      const el = document.getElementById('xlsx-content-' + id);
+      return cleanText(el ? el.innerText : '');
+    }
+
+    if (type === 'pptx') {
+      const el = document.getElementById('pptx-content-' + id);
+      return cleanText(el ? el.innerText : '');
+    }
+
+    return '';
+  }
+
+  function resetTTSButtons() {
+    const mainBtn = document.getElementById('btn-tts');
+    if (mainBtn) {
+      mainBtn.classList.remove('activ');
+      mainBtn.setAttribute('aria-pressed', 'false');
+      mainBtn.textContent = '🔊 Ascultă';
+    }
+
+    document.querySelectorAll('[id^="fs-tts-"]').forEach(btn => {
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+    });
+  }
+
+  function activateTTSButtons(id) {
+    const mainBtn = document.getElementById('btn-tts');
+    if (mainBtn) {
+      mainBtn.classList.add('activ');
+      mainBtn.setAttribute('aria-pressed', 'true');
+      mainBtn.textContent = '⏹ Oprește';
+    }
+
+    document.querySelectorAll('[id^="fs-tts-"]').forEach(btn => {
+      btn.classList.remove('on');
+      btn.setAttribute('aria-pressed', 'false');
+    });
+
+    const fsBtn = document.getElementById('fs-tts-' + id);
+    if (fsBtn) {
+      fsBtn.classList.add('on');
+      fsBtn.setAttribute('aria-pressed', 'true');
+    }
+  }
+
+  window.toggleTTS = function(id) {
+    const materialId = id || getOpenMaterialId();
+
+    if (window.ttsActiv || (typeof ttsActiv !== 'undefined' && ttsActiv)) {
+      window.speechSynthesis.cancel();
+      window.ttsActiv = false;
+      if (typeof ttsActiv !== 'undefined') ttsActiv = false;
+      resetTTSButtons();
+      return;
+    }
+
+    let text = '';
+
+    if (materialId) {
+      window.__ttsMaterialCurent = String(materialId);
+      const title = getMaterialTitle(materialId);
+      text = getTranscriereText(materialId) || getViewerText(materialId);
+      if (title && text) text = title + '. ' + text;
+    } else {
+      const continut = document.getElementById('continut-lectie');
+      text = cleanText(continut ? continut.innerText : '');
+    }
+
+    if (!text) {
+      if (typeof anuntaStatus === 'function') {
+        anuntaStatus('Nu există text disponibil pentru citire.');
+      }
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ro-RO';
+    u.rate = 0.9;
+
+    u.onend = function() {
+      window.ttsActiv = false;
+      if (typeof ttsActiv !== 'undefined') ttsActiv = false;
+      resetTTSButtons();
+    };
+
+    u.onerror = function() {
+      window.ttsActiv = false;
+      if (typeof ttsActiv !== 'undefined') ttsActiv = false;
+      resetTTSButtons();
+    };
+
+    if (typeof utterance !== 'undefined') utterance = u;
+
+    window.speechSynthesis.speak(u);
+    window.ttsActiv = true;
+    if (typeof ttsActiv !== 'undefined') ttsActiv = true;
+    activateTTSButtons(materialId);
+  };
+
+  window.fstoggleTTS = function(id) {
+    window.__ttsMaterialCurent = String(id);
+    window.toggleTTS(id);
+  };
+})();
+</script>
+
+{% endblock %}

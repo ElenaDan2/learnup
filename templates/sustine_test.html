@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% block title %}{{ test.titlu }}{% endblock %}
+
+{% block content %}
+<div id="test-container" style="max-width:700px; margin:0 auto;"
+     data-profil="{{ profil|join:',' }}"
+     data-are-adhd="{{ are_adhd|yesno:'true,false' }}"
+     data-are-cognitiv="{{ are_cognitiv|yesno:'true,false' }}"
+     data-are-dislexie="{{ are_dislexie|yesno:'true,false' }}"
+     data-are-motion="{{ are_motion|yesno:'true,false' }}"
+     data-are-vizual="{{ are_vizual|yesno:'true,false' }}"
+     data-total="{{ intrebari|length }}">
+
+  <div id="test-lock-info" role="status" aria-live="polite"
+       style="margin-bottom:14px; padding:10px 14px; border-radius:14px; border:1px solid rgba(245,158,11,0.35); background:rgba(245,158,11,0.09); color:#854F0B; font-size:0.82rem; font-weight:700;">
+    Test în desfășurare: navigarea în platformă este blocată până la trimiterea răspunsurilor.
+  </div>
+
+  <div class="card" style="margin-bottom:20px;">
+    <h1 style="margin:0 0 8px; font-size:1.3rem; font-weight:700;">{{ test.titlu }}</h1>
+    {% if test.descriere %}<p style="margin:0 0 12px; color:var(--muted); font-size:0.9rem;">{{ test.descriere }}</p>{% endif %}
+    {% if test.deadline %}
+    <div id="deadline-info" style="font-size:0.82rem; color:var(--muted);">
+      Deadline: {{ deadline_afisat|date:"d M Y, H:i" }}
+      {% if are_adhd %}<span style="margin-left:8px; background:rgba(245,158,11,0.12); color:#854F0B; border-radius:6px; padding:2px 8px; font-size:0.75rem; font-weight:600;">+25% timp extra</span>{% endif %}
+    </div>
+    {% endif %}
+    <div id="progres-bar-wrap" style="margin-top:14px; display:none;">
+      <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--muted); margin-bottom:4px;">
+        <span id="progres-text">Întrebarea 1 din {{ intrebari|length }}</span>
+        <span id="progres-pct">0%</span>
+      </div>
+      <div role="progressbar"
+           aria-label="Progres test"
+           aria-valuemin="0"
+           aria-valuemax="100"
+           aria-valuenow="0"
+           id="progres-bar"
+           style="background:var(--border); border-radius:999px; height:6px;">
+        <div id="progres-fill" style="background:#f59e0b; height:6px; border-radius:999px; width:0%; transition:width .3s;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="intrebari-container" aria-live="polite"></div>
+
+  <div id="nav-buttons" style="display:flex; gap:12px; margin-top:20px;">
+    <button type="button" id="btn-inapoi" onclick="mergeInapoi()" class="btn" style="display:none; flex:1; padding:12px;">← Înapoi</button>
+    <button type="button" id="btn-inainte" onclick="mergeInainte()" class="btn btn-primary" style="flex:1; padding:12px; font-weight:700;">Înainte →</button>
+    <button type="button" id="btn-trimite" onclick="trimiteTest()" class="btn btn-primary" style="flex:1; padding:12px; font-weight:700; display:none;">✓ Trimite testul</button>
+  </div>
+  <div id="eroare-test" role="alert" aria-live="assertive" tabindex="-1" style="display:none; color:#dc2626; font-size:0.85rem; margin-top:12px; text-align:center;"></div>
+</div>
+
+<style>
+.intrebare-wrap {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  margin-bottom: 16px;
+}
+.varianta-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  margin-bottom: 8px;
+  transition: border-color .15s, background .15s;
+}
+.sr-only {
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+}
+.intrebare-wrap:focus-within {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+.varianta-label:focus-within {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+body.test-profil-dislexie .intrebare-wrap,
+body.test-profil-dislexie .varianta-label {
+  line-height: 3;
+}
+.varianta-label:hover { border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.05); }
+.varianta-label input { width:18px; height:18px; flex-shrink:0; cursor:pointer; }
+.varianta-label.selectata { border-color: #f59e0b; background: rgba(245,158,11,0.08); }
+</style>
+
+<script>
+const container = document.getElementById('test-container');
+const areAdhd = container.dataset.areAdhd === 'true';
+const areCognitiv = container.dataset.areCognitiv === 'true';
+const areDislexie = container.dataset.areDislexie === 'true';
+const areMotion = container.dataset.areMotion === 'true';
+const areVizual = container.dataset.areVizual === 'true';
+var intrebari = {{ intrebari_json|safe }};
+const total = intrebari.length;
+console.log('intrebari:', intrebari);
+console.log('type:', typeof intrebari);
+const raspunsuri = {};
+let curent = 0;
+let testTrimis = false;
+
+// Aplicare profil accesibilitate pentru test.
+// Nu forțăm OpenDyslexic automat doar pentru profilul „dislexie”.
+// Fontul OpenDyslexic trebuie controlat strict din Preferințe, prin request.user.font_opendyslexic în base.html.
+if (areDislexie) {
+  document.body.classList.add('test-profil-dislexie');
+  document.body.style.fontSize = '1.15rem';
+}
+if (areVizual) {
+  document.body.style.fontSize = '1.25rem';
+}
+
+function randeazaIntrebare(idx) {
+  const intrebareaContainer = document.getElementById('intrebari-container');
+  intrebareaContainer.innerHTML = '';
+  
+  if (areAdhd || areCognitiv) {
+    // ADHD: o întrebare pe rând
+    document.getElementById('progres-bar-wrap').style.display = 'block';
+    document.getElementById('progres-text').textContent = `Întrebarea ${idx + 1} din ${total}`;
+    const pct = Math.round((idx / total) * 100);
+    document.getElementById('progres-pct').textContent = pct + '%';
+    document.getElementById('progres-fill').style.width = pct + '%';
+    const progresBar = document.getElementById('progres-bar');
+    if (progresBar) progresBar.setAttribute('aria-valuenow', pct);
+    randeazaCardIntrebare(intrebari[idx], intrebareaContainer);
+    document.getElementById('btn-inapoi').style.display = idx > 0 ? 'flex' : 'none';
+    document.getElementById('btn-inainte').style.display = idx < total - 1 ? 'flex' : 'none';
+    document.getElementById('btn-trimite').style.display = idx === total - 1 ? 'flex' : 'none';
+  } else {
+    // Toate întrebările deodată
+    document.getElementById('btn-inainte').style.display = 'none';
+    document.getElementById('btn-inapoi').style.display = 'none';
+    document.getElementById('btn-trimite').style.display = 'flex';
+    intrebari.forEach((q, i) => randeazaCardIntrebare(q, intrebareaContainer, i));
+  }
+
+  setTimeout(() => {
+    const primulInput = document.querySelector('#intrebari-container input');
+    if (primulInput && (areAdhd || areCognitiv)) primulInput.focus();
+  }, 0);
+}
+
+function randeazaCardIntrebare(q, container, idx) {
+  const nr = idx !== undefined ? idx + 1 : curent + 1;
+  const div = document.createElement('div');
+  div.className = 'intrebare-wrap';
+  const inputType = q.tip === 'grila' || q.tip === 'adevarat_fals' ? 'radio' : 'checkbox';
+  div.innerHTML = `
+    <fieldset style="border:0; padding:0; margin:0;">
+      <legend id="legend-${q.id}" style="font-weight:700; margin:0 0 16px; font-size:${(areVizual || areDislexie) ? '1.35rem' : '1rem'};">
+        ${(areAdhd || areCognitiv) ? '' : nr + '. '}${q.text}
+      </legend>
+      ${areCognitiv ? `<p style="margin:0 0 12px; font-size:0.85rem; color:var(--muted);">${inputType === 'radio' ? 'Alege un singur răspuns.' : 'Poți alege mai multe variante.'}</p>` : ''}
+      <div id="variante-${q.id}" role="group" aria-labelledby="legend-${q.id}">
+        ${q.variante.map((v, optIndex) => {
+          const inputId = `q-${q.id}-v-${v.id}`;
+          return `
+          <label class="varianta-label" id="label-${q.id}-${v.id}" for="${inputId}">
+            <input id="${inputId}" type="${inputType}" name="q-${q.id}" value="${v.id}"
+                   aria-label="Varianta ${optIndex + 1}: ${v.text}"
+                   onchange="actualizeazaRaspuns(${q.id}, ${v.id}, '${inputType}', this.checked)"
+                   ${(raspunsuri[q.id] || []).includes(v.id) ? 'checked' : ''}>
+            <span style="font-size:${(areDislexie || areVizual) ? '1.25rem' : '0.9rem'};">${v.text}</span>
+          </label>`;
+        }).join('')}
+      </div>
+    </fieldset>
+  `;
+  container.appendChild(div);
+
+  // Marchează selectate vizual
+  (raspunsuri[q.id] || []).forEach(vid => {
+    document.getElementById(`label-${q.id}-${vid}`)?.classList.add('selectata');
+  });
+}
+
+function actualizeazaRaspuns(qId, vId, tip, checked) {
+  if (tip === 'radio') {
+    raspunsuri[qId] = [vId];
+    document.querySelectorAll(`label[id^="label-${qId}-"]`).forEach(l => l.classList.remove('selectata'));
+  } else {
+    if (!raspunsuri[qId]) raspunsuri[qId] = [];
+    if (checked) raspunsuri[qId].push(vId);
+    else raspunsuri[qId] = raspunsuri[qId].filter(id => id !== vId);
+  }
+  document.getElementById(`label-${qId}-${vId}`)?.classList.toggle('selectata', checked);
+}
+
+function mergeInainte() {
+  const q = intrebari[curent];
+  if (!raspunsuri[q.id] || raspunsuri[q.id].length === 0) {
+    const err = document.getElementById('eroare-test');
+    err.textContent = 'Selectează un răspuns înainte să continui.';
+    err.style.display = 'block';
+    err.focus();
+    return;
+  }
+  document.getElementById('eroare-test').style.display = 'none';
+  curent++;
+  randeazaIntrebare(curent);
+  window.scrollTo({ top: 0, behavior: areMotion ? 'auto' : 'smooth' });
+}
+
+function mergeInapoi() {
+  if (curent > 0) {
+    curent--;
+    randeazaIntrebare(curent);
+    window.scrollTo({ top: 0, behavior: areMotion ? 'auto' : 'smooth' });
+  }
+}
+
+function trimiteTest() {
+  // Verifică că toate întrebările au răspuns
+  const nerapuns = intrebari.find(q => !raspunsuri[q.id] || raspunsuri[q.id].length === 0);
+  if (nerapuns) {
+    const err = document.getElementById('eroare-test');
+    err.textContent = 'Răspunde la toate întrebările înainte să trimiți.';
+    err.style.display = 'block';
+    err.focus();
+    return;
+  }
+  document.getElementById('eroare-test').style.display = 'none';
+
+  fetch("{% url 'trimite_test' test.id %}", {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({ raspunsuri })
+  }).then(r => r.json()).then(d => {
+    if (d.ok) {
+      testTrimis = true;
+      window.location.href = "{% url 'rezultat_test_quiz' test.id %}";
+    } else {
+      const err = document.getElementById('eroare-test');
+      err.textContent = d.error || 'Eroare la trimitere.';
+      err.style.display = 'block';
+      err.focus();
+    }
+  });
+}
+
+
+function arataAvertizareTest(mesaj) {
+  const err = document.getElementById('eroare-test');
+  if (!err) return;
+  err.textContent = mesaj;
+  err.style.display = 'block';
+  err.focus();
+}
+
+// Protecție de focus pentru test: previne ieșirea accidentală din test și întoarcerea la materiale.
+// Blocarea reală a navigării în aplicație este făcută server-side prin TestLockMiddleware.
+window.history.pushState({ testActiv: true }, '', window.location.href);
+window.addEventListener('popstate', function () {
+  if (!testTrimis) {
+    window.history.pushState({ testActiv: true }, '', window.location.href);
+    arataAvertizareTest('Finalizează testul înainte să părăsești pagina.');
+  }
+});
+
+window.addEventListener('beforeunload', function (e) {
+  if (!testTrimis) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
+document.addEventListener('keydown', function (e) {
+  const key = (e.key || '').toLowerCase();
+  const combo = e.ctrlKey || e.metaKey;
+  if (!testTrimis && (key === 'f5' || (combo && ['r', 'l'].includes(key)))) {
+    e.preventDefault();
+    arataAvertizareTest('Nu reîncărca sau părăsi pagina până nu trimiți testul.');
+  }
+});
+
+// Init
+randeazaIntrebare(0);
+</script>
+{% endblock %}

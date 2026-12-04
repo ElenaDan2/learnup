@@ -1,0 +1,424 @@
+{% extends "base.html" %}
+{% block title %}Structură universitate — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'admin_dashboard' %}" style="color:var(--muted);text-decoration:none;">Panou administrare</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--text);font-weight:600;">Structură universitate</li>
+  </ol>
+</nav>
+
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap;">
+  <div>
+    <h1 style="margin:0 0 4px;font-size:1.4rem;">Structură universitate</h1>
+    <p style="margin:0;font-size:0.875rem;color:var(--muted);">{{ user.universitate.nume }}</p>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <button onclick="document.getElementById('modal-import-structura').style.display='flex'"
+            class="btn" style="display:inline-flex;align-items:center;gap:6px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Import structură
+    </button>
+    <button onclick="document.getElementById('modal-facultate').style.display='flex'"
+            class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Adaugă facultate
+    </button>
+  </div>
+</div>
+
+<!-- KPI-uri -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px;" role="list">
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:var(--primary);">{{ total_facultati }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Facultăți</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:#0891b2;">{{ total_specializari }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Specializări</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:#7c3aed;">{{ total_grupe }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Grupe</div>
+  </div>
+</div>
+
+{% if messages %}
+  {% for message in messages %}
+  <div role="alert" style="padding:12px 16px;border-radius:10px;margin-bottom:12px;font-size:0.875rem;
+    {% if message.tags == 'error' %}background:#FEF2F2;border-left:3px solid #dc2626;color:#991B1B;
+    {% elif message.tags == 'warning' %}background:#FFFBEB;border-left:3px solid #d97706;color:#92400e;
+    {% else %}background:#F0FDF4;border-left:3px solid #16a34a;color:#166534;{% endif %}">
+    {{ message }}
+  </div>
+  {% endfor %}
+{% endif %}
+
+<!-- Ierarhie -->
+{% if facultati %}
+  {% for facultate in facultati %}
+  <div class="card" style="margin-bottom:16px;padding:0;overflow:hidden;">
+
+    <!-- Header facultate -->
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:{% if facultate.specializari.all %}1px solid var(--border){% else %}0{% endif %};">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:40px;height:40px;border-radius:10px;background:rgba(245,158,11,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <span style="font-size:0.75rem;font-weight:800;color:#d97706;">{{ facultate.acronim }}</span>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:1rem;">{{ facultate.nume }}</div>
+          <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+            {{ facultate.specializari.count }} specializări
+            {% if facultate.sef_facultate %} · {{ facultate.sef_facultate }}{% endif %}
+            {% if facultate.email_secretariat %} · {{ facultate.email_secretariat }}{% endif %}
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        {% if facultate.activa %}
+          <span style="display:inline-flex;align-items:center;gap:4px;background:#F0FDF4;color:#166534;padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:600;">
+            <svg width="6" height="6" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#16a34a"/></svg>Activă
+          </span>
+        {% else %}
+          <span style="display:inline-flex;align-items:center;gap:4px;background:#F8FAFC;color:var(--muted);padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:600;border:1px solid var(--border);">
+            <svg width="6" height="6" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#94a3b8"/></svg>Inactivă
+          </span>
+        {% endif %}
+        <button onclick="deschideModalSpec({{ facultate.id }}, '{{ facultate.acronim }}')"
+                class="btn" style="padding:5px 10px;font-size:0.75rem;">+ Specializare</button>
+        <form method="post" style="display:inline;">
+          {% csrf_token %}
+          <input type="hidden" name="actiune" value="toggle_facultate">
+          <input type="hidden" name="facultate_id" value="{{ facultate.id }}">
+          <button type="submit" class="btn" style="padding:5px 10px;font-size:0.75rem;">
+            {% if facultate.activa %}Dezactivează{% else %}Activează{% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Specializări -->
+    {% for spec in facultate.specializari.all %}
+    <div style="border-bottom:1px solid var(--border);">
+
+      <!-- Header specializare -->
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px 12px 60px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="width:6px;height:6px;border-radius:50%;background:{% if spec.activa %}#0891b2{% else %}#94a3b8{% endif %};flex-shrink:0;"></div>
+          <div>
+            <span style="font-weight:600;font-size:0.9rem;">{{ spec.acronim }} — {{ spec.nume }}</span>
+            <span style="font-size:0.75rem;color:var(--muted);margin-left:8px;">{{ spec.get_tip_display }} · {{ spec.durata_ani }} ani · {{ spec.get_forma_display }}</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="font-size:0.78rem;color:var(--muted);">{{ spec.grupe.count }} grupe</span>
+          <button onclick="deschideModalGrupa({{ spec.id }}, '{{ spec.acronim }}')"
+                  class="btn" style="padding:4px 10px;font-size:0.72rem;">+ Grupă</button>
+        </div>
+      </div>
+
+      <!-- Grupe -->
+      {% if spec.grupe.all %}
+      <div style="padding:8px 20px 12px 80px;display:flex;flex-wrap:wrap;gap:8px;">
+        {% for grupa in spec.grupe.all %}
+        <div style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:8px;
+                    background:{% if grupa.activa %}rgba(124,58,237,0.08){% else %}var(--bg){% endif %};
+                    border:1px solid {% if grupa.activa %}rgba(124,58,237,0.2){% else %}var(--border){% endif %};">
+          <span style="font-size:0.82rem;font-weight:600;color:{% if grupa.activa %}#6d28d9{% else %}var(--muted){% endif %};">{{ grupa.nume }}</span>
+          <span style="font-size:0.72rem;color:var(--muted);">An {{ grupa.an_studiu }}</span>
+          <span style="font-size:0.72rem;color:var(--muted);">·</span>
+          <span style="font-size:0.72rem;color:var(--muted);">
+            {{ grupa.studenti.count }}/{{ grupa.capacitate_max }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+    </div>
+    {% empty %}
+    <div style="padding:16px 20px 16px 60px;color:var(--muted);font-size:0.875rem;">
+      Nicio specializare adăugată.
+    </div>
+    {% endfor %}
+
+  </div>
+  {% endfor %}
+{% else %}
+<div class="card" style="padding:48px;text-align:center;color:var(--muted);">
+  <p style="margin:0;font-size:0.9rem;">Nicio facultate înregistrată.</p>
+</div>
+{% endif %}
+
+<!-- MODAL Adaugă facultate -->
+<div id="modal-facultate" role="dialog" aria-modal="true" aria-labelledby="modal-fac-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:480px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <h2 id="modal-fac-titlu" style="margin:0;font-size:1.1rem;font-weight:700;">Adaugă facultate</h2>
+      <button onclick="document.getElementById('modal-facultate').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="adauga_facultate">
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;">
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Nume complet <span style="color:#dc2626;">*</span></label>
+          <input type="text" name="nume" required placeholder="ex: Facultatea de Informatică"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Acronim <span style="color:#dc2626;">*</span></label>
+          <input type="text" name="acronim" required placeholder="ex: FI"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Email secretariat</label>
+          <input type="email" name="email_secretariat" placeholder="secretariat@uni.ro"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Șef facultate</label>
+          <input type="text" name="sef_facultate" placeholder="Prof. dr. ..."
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;">
+        <button type="button" onclick="document.getElementById('modal-facultate').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;">Adaugă</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL Adaugă specializare -->
+<div id="modal-specializare" role="dialog" aria-modal="true" aria-labelledby="modal-spec-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:480px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <h2 id="modal-spec-titlu" style="margin:0;font-size:1.1rem;font-weight:700;">Adaugă specializare</h2>
+      <button onclick="document.getElementById('modal-specializare').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p id="modal-spec-facultate" style="margin:0 0 16px;font-size:0.82rem;color:var(--muted);"></p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="adauga_specializare">
+      <input type="hidden" name="facultate_id" id="spec-facultate-id">
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;">
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Nume <span style="color:#dc2626;">*</span></label>
+          <input type="text" name="nume" required placeholder="ex: Informatică"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Acronim <span style="color:#dc2626;">*</span></label>
+          <input type="text" name="acronim" required placeholder="ex: INF"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;">
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Durată (ani)</label>
+          <select name="durata_ani" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+            <option value="3">3 ani</option>
+            <option value="4">4 ani</option>
+            <option value="2">2 ani</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Tip</label>
+          <select name="tip" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+            <option value="licenta">Licență</option>
+            <option value="master">Master</option>
+            <option value="doctorat">Doctorat</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Formă</label>
+          <select name="forma" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+            <option value="zi">Zi</option>
+            <option value="fr">Frecvență Redusă</option>
+            <option value="id">ID</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-specializare').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;">Adaugă</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL Adaugă grupă -->
+<div id="modal-grupa" role="dialog" aria-modal="true" aria-labelledby="modal-grupa-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:420px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <h2 id="modal-grupa-titlu" style="margin:0;font-size:1.1rem;font-weight:700;">Adaugă grupă</h2>
+      <button onclick="document.getElementById('modal-grupa').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p id="modal-grupa-spec" style="margin:0 0 16px;font-size:0.82rem;color:var(--muted);"></p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="adauga_grupa">
+      <input type="hidden" name="specializare_id" id="grupa-spec-id">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Nume grupă <span style="color:#dc2626;">*</span></label>
+          <input type="text" name="nume" required placeholder="ex: INF1A"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">An de studiu</label>
+          <select name="an_studiu" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+            <option value="1">Anul 1</option>
+            <option value="2">Anul 2</option>
+            <option value="3">Anul 3</option>
+            <option value="4">Anul 4</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">An universitar</label>
+          <input type="text" name="an_universitar" value="2025-2026" placeholder="2025-2026"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+        <div>
+          <label style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Capacitate maximă</label>
+          <input type="number" name="capacitate_max" value="30" min="1" max="100"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-grupa').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;">Adaugă</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<!-- MODAL Import structură -->
+<div id="modal-import-structura" role="dialog" aria-modal="true"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:540px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <h2 style="margin:0;font-size:1.1rem;font-weight:700;">Import structură universitate</h2>
+      <button onclick="document.getElementById('modal-import-structura').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p style="margin:0 0 16px;font-size:0.82rem;color:var(--muted);">
+      Importă toată structura universității dintr-un singur fișier. Facultățile, specializările și grupele existente nu vor fi duplicate.
+    </p>
+    <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:20px;">
+      <p style="margin:0 0 6px;font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Format — 10 coloane</p>
+      <div style="font-family:monospace;font-size:0.75rem;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:8px 12px;margin-bottom:8px;overflow-x:auto;white-space:nowrap;">
+        facultate_nume, facultate_acronim, specializare_nume, specializare_acronim, tip, durata, forma, grupa, an_studiu, capacitate<br>
+        <span style="color:var(--muted);">Facultatea de Informatică, FI, Informatică, INF, licenta, 3, zi, INF1A, 1, 30</span><br>
+        <span style="color:var(--muted);">Facultatea de Informatică, FI, Informatică, INF, licenta, 3, zi, INF1B, 1, 30</span><br>
+        <span style="color:var(--muted);">Facultatea de Economie, FEAA, Contabilitate, CIG, licenta, 3, zi, CIG1A, 1, 30</span>
+      </div>
+      <ul style="margin:0;padding-left:16px;font-size:0.78rem;color:var(--muted);line-height:1.9;">
+        <li>Tip: <strong>licenta</strong>, <strong>master</strong>, <strong>doctorat</strong></li>
+        <li>Forma: <strong>zi</strong>, <strong>fr</strong>, <strong>id</strong></li>
+        <li>Dacă facultatea/specializarea există deja, nu se duplică</li>
+        <li>Fișiere acceptate: <strong>.csv</strong>, <strong>.xlsx</strong></li>
+      </ul>
+    </div>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="import_structura">
+      <div style="margin-bottom:20px;">
+        <div style="border:2px dashed var(--border);border-radius:10px;padding:20px;text-align:center;cursor:pointer;"
+             onclick="document.getElementById('fisier-structura').click()"
+             ondragover="event.preventDefault();this.style.borderColor='var(--primary)'"
+             ondragleave="this.style.borderColor='var(--border)'"
+             ondrop="handleDropStructura(event)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 8px;display:block;color:var(--muted);" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <p id="fisier-structura-label" style="margin:0;font-size:0.875rem;color:var(--muted);">
+            Trage fișierul aici sau <span style="color:var(--primary);font-weight:600;">selectează</span>
+          </p>
+          <input type="file" id="fisier-structura" name="fisier_structura" accept=".csv,.xlsx,.xls"
+                 style="display:none;" onchange="updateStructuraLabel(this)">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-import-structura').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;">Importă</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function deschideModalSpec(facultateId, facultateAcronim) {
+  document.getElementById('spec-facultate-id').value = facultateId;
+  document.getElementById('modal-spec-facultate').textContent = 'Facultate: ' + facultateAcronim;
+  document.getElementById('modal-specializare').style.display = 'flex';
+}
+
+function deschideModalGrupa(specId, specAcronim) {
+  document.getElementById('grupa-spec-id').value = specId;
+  document.getElementById('modal-grupa-spec').textContent = 'Specializare: ' + specAcronim;
+  document.getElementById('modal-grupa').style.display = 'flex';
+}
+
+['modal-facultate','modal-specializare','modal-grupa'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.style.display = 'none';
+  });
+});
+
+function updateStructuraLabel(input) {
+  const label = document.getElementById('fisier-structura-label');
+  if (input.files && input.files[0]) {
+    label.textContent = input.files[0].name;
+    label.style.color = 'var(--text)';
+    label.style.fontWeight = '600';
+  }
+}
+
+function handleDropStructura(event) {
+  event.preventDefault();
+  event.currentTarget.style.borderColor = 'var(--border)';
+  const file = event.dataTransfer.files[0];
+  if (file) {
+    const input = document.getElementById('fisier-structura');
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    updateStructuraLabel(input);
+  }
+}
+
+document.getElementById('modal-import-structura').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
+
+</script>
+
+{% endblock %}

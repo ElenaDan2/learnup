@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Cursurile mele — LearnUp{% endblock %}
+
+{% block content %}
+
+<div style="margin-bottom:20px;">
+  <h1 style="font-size:1.75rem; margin:0 0 4px;">Cursurile mele</h1>
+  <p style="color:var(--muted);" id="cursuri-count">{{ cursuri|length }} curs{% if cursuri|length != 1 %}uri{% endif %} disponibile</p>
+</div>
+
+<!-- Bara de căutare + sortare + filtre -->
+<div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:20px; align-items:center;">
+  <div style="position:relative; flex:1; min-width:200px;">
+    <svg style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <input type="search" id="search-cursuri" placeholder="Caută un curs..."
+      aria-label="Caută un curs"
+      style="width:100%; padding:9px 12px 9px 38px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:0.9rem;">
+  </div>
+
+  <select id="sort-cursuri" aria-label="Sortează cursurile"
+    style="padding:9px 14px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:0.875rem; cursor:pointer;">
+    <option value="default">Sortare implicită</option>
+    <option value="ultima">Ultima accesare</option>
+    <option value="progres-desc">Progres descrescător</option>
+    <option value="progres-asc">Progres crescător</option>
+    <option value="alfa">Alfabetic</option>
+  </select>
+</div>
+
+<div style="display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap;" role="group" aria-label="Filtrează cursurile">
+  <button class="filter-btn activ" data-filter="toate" onclick="setFilter(this)"
+    style="padding:6px 16px; border-radius:999px; border:1px solid var(--border); background:var(--primary); color:#111; font-size:0.85rem; font-weight:600; cursor:pointer;">
+    Toate
+  </button>
+  <button class="filter-btn" data-filter="progres" onclick="setFilter(this)"
+    style="padding:6px 16px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.85rem; cursor:pointer;">
+    În progres
+  </button>
+  <button class="filter-btn" data-filter="finalizate" onclick="setFilter(this)"
+    style="padding:6px 16px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.85rem; cursor:pointer;">
+    Finalizate
+  </button>
+  <button class="filter-btn" data-filter="neinceput" onclick="setFilter(this)"
+    style="padding:6px 16px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.85rem; cursor:pointer;">
+    Neîncepute
+  </button>
+  <button class="filter-btn" data-filter="favorite" onclick="setFilter(this)"
+    style="padding:6px 16px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.85rem; cursor:pointer;">
+    ♥ Favorite
+  </button>
+</div>
+
+{% if cursuri %}
+<div class="course-list" id="lista-cursuri">
+  {% for curs in cursuri %}
+  <div class="card curs-card"
+       data-titlu="{{ curs.titlu|lower }}"
+       data-progres="{{ curs.progres_procent }}"
+       data-favorit="{{ curs.este_favorit|yesno:'true,false' }}"
+       data-ultima="{{ curs.ultima_accesare|date:'U'|default:'0' }}"
+       style="padding:20px 24px; margin-bottom:12px;">
+    <div style="display:flex; align-items:flex-start; gap:16px;">
+
+      <div style="width:48px; height:48px; border-radius:12px; background:rgba(245,158,11,0.12);
+                  flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:1.4rem;" aria-hidden="true">📖</div>
+
+      <div style="flex:1; min-width:0;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+          <h2 style="font-size:1.1rem; margin:0;">{{ curs.titlu }}</h2>
+          <button onclick="toggleFavorit(this, {{ curs.id }})"
+                  aria-label="{{ curs.este_favorit|yesno:'Elimină din favorite,Adaugă la favorite' }}: {{ curs.titlu }}"
+                  aria-pressed="{{ curs.este_favorit|yesno:'true,false' }}"
+                  style="background:none; border:none; cursor:pointer; font-size:1.3rem; padding:4px; flex-shrink:0; line-height:1;"
+                  data-favorit="{{ curs.este_favorit|yesno:'true,false' }}">
+            {{ curs.este_favorit|yesno:'♥,♡' }}
+          </button>
+        </div>
+
+        <p style="margin-bottom:12px; font-size:0.875rem; color:var(--muted);">{{ curs.descriere }}</p>
+
+        <div style="display:flex; gap:16px; margin-bottom:14px; flex-wrap:wrap;">
+          <span style="font-size:0.8rem; color:var(--muted);">📚 {{ curs.lectii.count }} lecții</span>
+          <span style="font-size:0.8rem; color:var(--muted);">✓ {{ curs.progres_student }} completate</span>
+          <span style="font-size:0.8rem; font-weight:700; color:var(--primary);">{{ curs.progres_procent }}%</span>
+          {% if curs.ultima_accesare %}
+          <span style="font-size:0.8rem; color:var(--muted);">🕐 {{ curs.ultima_accesare|timesince }} în urmă</span>
+          {% endif %}
+        </div>
+
+        <div style="background:var(--border); border-radius:999px; height:6px; margin-bottom:16px;"
+             role="progressbar"
+             aria-label="Progres {{ curs.titlu }}: {{ curs.progres_procent }}%"
+             aria-valuenow="{{ curs.progres_procent }}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar-fill" style="--procent: {{ curs.progres_procent }}%;"></div>
+        </div>
+
+        <a href="{% url 'curs_detail' curs.id %}" class="btn btn-primary"
+           aria-label="{% if curs.progres_procent == 0 %}Începe{% elif curs.progres_procent == 100 %}Revizuiește{% else %}Continuă{% endif %} cursul {{ curs.titlu }}">
+          {% if curs.progres_procent == 0 %}Începe cursul{% elif curs.progres_procent == 100 %}Revizuiește{% else %}Continuă{% endif %}
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div id="no-results" style="display:none;" class="card">
+  <p style="color:var(--muted); text-align:center; padding:20px;">Niciun curs nu corespunde filtrelor selectate.</p>
+</div>
+
+{% else %}
+<div class="card">
+  <p style="color:var(--muted);">Nu există cursuri disponibile momentan.</p>
+</div>
+{% endif %}
+
+<script>
+const CSRF = '{{ csrf_token }}';
+let filtruActiv = 'toate';
+
+function setFilter(btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.style.background = 'var(--card)';
+    b.style.color = 'var(--text)';
+    b.style.borderColor = 'var(--border)';
+    b.classList.remove('activ');
+  });
+  btn.style.background = 'var(--primary)';
+  btn.style.color = '#111';
+  btn.classList.add('activ');
+  filtruActiv = btn.dataset.filter;
+  aplicaFiltreSort();
+}
+
+function aplicaFiltreSort() {
+  const search = document.getElementById('search-cursuri').value.toLowerCase().trim();
+  const sort = document.getElementById('sort-cursuri').value;
+  const cards = Array.from(document.querySelectorAll('.curs-card'));
+
+  let vizibile = cards.filter(card => {
+    const titlu = card.dataset.titlu || '';
+    const progres = parseInt(card.dataset.progres);
+    const favorit = card.dataset.favorit === 'true';
+
+    const matchSearch = !search || titlu.includes(search);
+    let matchFilter = true;
+    if (filtruActiv === 'progres') matchFilter = progres > 0 && progres < 100;
+    else if (filtruActiv === 'finalizate') matchFilter = progres === 100;
+    else if (filtruActiv === 'neinceput') matchFilter = progres === 0;
+    else if (filtruActiv === 'favorite') matchFilter = favorit;
+
+    const vizibil = matchSearch && matchFilter;
+    card.style.display = vizibil ? 'block' : 'none';
+    return vizibil;
+  });
+
+  // Sortare
+  const lista = document.getElementById('lista-cursuri');
+  vizibile.sort((a, b) => {
+    if (sort === 'alfa') return a.dataset.titlu.localeCompare(b.dataset.titlu);
+    if (sort === 'progres-desc') return parseInt(b.dataset.progres) - parseInt(a.dataset.progres);
+    if (sort === 'progres-asc') return parseInt(a.dataset.progres) - parseInt(b.dataset.progres);
+    if (sort === 'ultima') return parseInt(b.dataset.ultima) - parseInt(a.dataset.ultima);
+    return 0;
+  });
+  vizibile.forEach(card => lista.appendChild(card));
+
+  document.getElementById('no-results').style.display = vizibile.length === 0 ? 'block' : 'none';
+  document.getElementById('cursuri-count').textContent = vizibile.length + ' curs' + (vizibile.length !== 1 ? 'uri' : '') + ' afișate';
+}
+
+function toggleFavorit(btn, cursId) {
+  fetch('{% url "toggle_favorit" %}', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+    body: JSON.stringify({ curs_id: cursId })
+  }).then(r => r.json()).then(data => {
+    const esFav = data.favorit;
+    btn.textContent = esFav ? '♥' : '♡';
+    btn.dataset.favorit = esFav ? 'true' : 'false';
+    btn.setAttribute('aria-pressed', esFav ? 'true' : 'false');
+    btn.setAttribute('aria-label', (esFav ? 'Elimină din favorite' : 'Adaugă la favorite') + ': ' + btn.closest('.curs-card').dataset.titlu);
+    btn.closest('.curs-card').dataset.favorit = esFav ? 'true' : 'false';
+    if (filtruActiv === 'favorite') aplicaFiltreSort();
+  });
+}
+
+document.getElementById('search-cursuri').addEventListener('input', aplicaFiltreSort);
+document.getElementById('sort-cursuri').addEventListener('change', aplicaFiltreSort);
+</script>
+
+{% endblock %}

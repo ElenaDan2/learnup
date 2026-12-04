@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Creează test — {{ curs.titlu }}{% endblock %}
+
+{% block content %}
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'profesor_dashboard' %}" style="color:var(--muted);text-decoration:none;">Cursurile mele</a></li>
+    <li aria-hidden="true">›</li>
+    <li><a href="{% url 'profesor_curs_detail' curs.id %}" style="color:var(--muted);text-decoration:none;">{{ curs.titlu }}</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--text);font-weight:600;">Test nou</li>
+  </ol>
+</nav>
+
+<div style="max-width:800px; margin:0 auto;">
+      <div class="card" style="margin-bottom:20px;">
+    <h1 style="margin:0 0 20px;font-size:1.3rem;font-weight:700;">Creează test nou</h1>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <label style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:6px;">Titlu test *</label>
+<input type="text" id="titlu" value="{{ test.titlu }}" placeholder="Ex: Test recapitulativ capitol 1"               style="width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:10px;font:inherit;background:var(--bg);color:var(--text);font-size:0.9rem;">
+      </div>
+      <div>
+        <label style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:6px;">Descriere</label>
+<textarea id="descriere" rows="2" placeholder="Instrucțiuni pentru studenți..."
+          style="width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:10px;font:inherit;background:var(--bg);color:var(--text);font-size:0.9rem;resize:vertical;">{{ test.descriere }}</textarea>
+      </div>
+      <div>
+        <label style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:6px;">Deadline (opțional)</label>
+        <input type="datetime-local" id="deadline"
+               value="{{ test.deadline|date:'Y-m-d\TH:i' }}"
+               style="padding:10px 14px;border:1px solid var(--border);border-radius:10px;font:inherit;background:var(--bg);color:var(--text);font-size:0.9rem;">
+      </div>
+<div>
+        <label style="font-size:0.85rem;font-weight:600;display:block;margin-bottom:6px;">Disponibil din (opțional)</label>
+        <p style="font-size:0.78rem;color:var(--muted);margin:0 0 6px;">Lasă gol pentru a publica imediat. Altfel, testul apare studenților abia de la data și ora setată.</p>
+        <input type="datetime-local" id="disponibil_din"
+               value="{{ test.disponibil_din|date:'Y-m-d\TH:i' }}"
+               style="padding:10px 14px;border:1px solid var(--border);border-radius:10px;font:inherit;background:var(--bg);color:var(--text);font-size:0.9rem;">
+      </div>
+      <div>
+        <label style="font-size:0.85rem; font-weight:600; display:block; margin-bottom:6px;">Vizibilitate răspunsuri</label>
+        <label for="arata_raspunsuri" style="display:flex; align-items:center; gap:10px; cursor:pointer; padding:10px 14px; border:1px solid var(--border); border-radius:10px; background:var(--bg); width:100%; box-sizing:border-box;">              <input type="checkbox" id="arata_raspunsuri" style="width:18px; height:18px; cursor:pointer; accent-color:#f59e0b; flex-shrink:0;">
+          <span style="font-size:0.875rem; color:var(--text);">Arată răspunsurile corecte studenților după completare</span>
+        </label>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="lista-intrebari"></div>
+
+  <button onclick="adaugaIntrebare()" class="btn" style="width:100%;margin-bottom:16px;padding:12px;">
+    + Adaugă întrebare
+  </button>
+
+  <div id="eroare-salvare" style="display:none;color:#dc2626;font-size:0.85rem;margin-bottom:12px;"></div>
+
+  <button onclick="salveazaTest()" class="btn btn-primary" style="width:100%;padding:14px;font-size:1rem;font-weight:700;">
+    Salvează testul
+  </button>
+</div>
+
+<style>
+.intrebare-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:20px;
+  margin-bottom:16px;
+}
+.intrebare-card h3 {
+  margin:0 0 14px;
+  font-size:0.95rem;
+  font-weight:700;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.varianta-row {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:8px;
+}
+.varianta-row input[type="text"] {
+  flex:1;
+  padding:8px 12px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  font:inherit;
+  background:var(--bg);
+  color:var(--text);
+  font-size:0.875rem;
+}
+.varianta-row input[type="checkbox"],
+.varianta-row input[type="radio"] {
+  width:18px;
+  height:18px;
+  cursor:pointer;
+  flex-shrink:0;
+}
+.btn-sterge-var {
+  background:none;
+  border:none;
+  color:var(--muted);
+  cursor:pointer;
+  font-size:1rem;
+  padding:4px;
+  flex-shrink:0;
+}
+.btn-sterge-var:hover { color:#dc2626; }
+</style>
+
+<script>
+let intrebari = [];
+let contor = 0;
+const TEST_EXISTENT = {{ test.id|default:"null" }};
+const INTREBARI_INITIALE = {% if intrebari_json %}{{ intrebari_json|safe }}{% else %}[]{% endif %};
+
+if (INTREBARI_INITIALE.length > 0) {
+  intrebari = INTREBARI_INITIALE.map((q, i) => ({
+    id: 'q' + (i + 1),
+    tip: q.tip,
+    text: q.text,
+    variante: q.variante.map((v, j) => ({
+      id: 'v' + i + '_' + j,
+      text: v.text,
+      corecta: v.este_corecta
+    }))
+  }));
+  contor = intrebari.length;
+  document.addEventListener('DOMContentLoaded', () => randeazaIntrebari());
+}
+
+function adaugaIntrebare() {
+  contor++;
+  const id = 'q' + contor;
+  intrebari.push({ id, tip: 'grila', variante: [] });
+  randeazaIntrebari();
+  setTimeout(() => document.getElementById('text-' + id)?.focus(), 50);
+}
+
+function stergeIntrebare(id) {
+  intrebari = intrebari.filter(q => q.id !== id);
+  randeazaIntrebari();
+}
+
+function schimbaTip(id, tip) {
+  const q = intrebari.find(q => q.id === id);
+  if (!q) return;
+  q.tip = tip;
+  if (tip === 'adevarat_fals') {
+    q.variante = [
+      { id: 'v_a_' + id, text: 'Adevărat', corecta: false },
+      { id: 'v_f_' + id, text: 'Fals', corecta: false }
+    ];
+  } else if (q.variante.length === 0) {
+    adaugaVarianta(id);
+    adaugaVarianta(id);
+  }
+  randeazaIntrebari();
+}
+
+function adaugaVarianta(qId) {
+  const q = intrebari.find(q => q.id === qId);
+  if (!q) return;
+  q.variante.push({ id: 'v' + Date.now(), text: '', corecta: false });
+  randeazaIntrebari();
+}
+
+function stergeVarianta(qId, vId) {
+  const q = intrebari.find(q => q.id === qId);
+  if (!q) return;
+  q.variante = q.variante.filter(v => v.id !== vId);
+  randeazaIntrebari();
+}
+
+function randeazaIntrebari() {
+  const container = document.getElementById('lista-intrebari');
+  container.innerHTML = '';
+  intrebari.forEach((q, idx) => {
+    const div = document.createElement('div');
+    div.className = 'intrebare-card';
+    div.innerHTML = `
+      <h3>
+        <span>Întrebarea ${idx + 1}</span>
+        <button onclick="stergeIntrebare('${q.id}')" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.85rem;padding:4px 8px;border-radius:6px;border:1px solid var(--border);">✕ Șterge</button>
+      </h3>
+      <textarea id="text-${q.id}" placeholder="Textul întrebării..." rows="2"
+        onchange="actualizeazaText('${q.id}', this.value)"
+        style="width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:10px;font:inherit;background:var(--bg);color:var(--text);font-size:0.875rem;resize:vertical;margin-bottom:12px;">${q.text || ''}</textarea>
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        ${['grila','multiple','adevarat_fals'].map(t => `
+          <button onclick="schimbaTip('${q.id}','${t}')"
+            style="padding:5px 12px;border-radius:999px;border:1px solid var(--border);cursor:pointer;font-size:0.78rem;font-weight:600;
+                   background:${q.tip===t?'rgba(245,158,11,0.15)':'var(--bg)'};
+                   color:${q.tip===t?'#854F0B':'var(--muted)'};
+                   border-color:${q.tip===t?'rgba(245,158,11,0.4)':'var(--border)'};">
+            ${t==='grila'?'Grilă':t==='multiple'?'Multiple':'Adevărat/Fals'}
+          </button>`).join('')}
+      </div>
+      <div id="variante-${q.id}">
+        ${q.variante.map(v => randeazaVarianta(q, v)).join('')}
+      </div>
+      ${q.tip !== 'adevarat_fals' ? `<button onclick="adaugaVarianta('${q.id}')" style="font-size:0.78rem;padding:5px 12px;border-radius:8px;border:1px dashed var(--border);background:transparent;cursor:pointer;color:var(--muted);margin-top:4px;">+ Variantă</button>` : ''}
+    `;
+    container.appendChild(div);
+  });
+}
+
+function randeazaVarianta(q, v) {
+  const inputType = q.tip === 'grila' ? 'radio' : 'checkbox';
+  const disabled = q.tip === 'adevarat_fals' ? 'readonly' : '';
+  return `
+    <div class="varianta-row">
+      <input type="${inputType}" name="corecta-${q.id}" ${v.corecta ? 'checked' : ''}
+             onchange="seteazaCorecta('${q.id}','${v.id}',this.checked)"
+             title="Marchează ca variantă corectă" aria-label="Variantă corectă">
+      <input type="text" value="${v.text}" placeholder="Textul variantei..."
+             ${disabled}
+             onchange="actualizeazaVarianta('${q.id}','${v.id}',this.value)">
+      ${q.tip !== 'adevarat_fals' ? `<button class="btn-sterge-var" onclick="stergeVarianta('${q.id}','${v.id}')" aria-label="Șterge varianta">✕</button>` : ''}
+    </div>
+  `;
+}
+
+function actualizeazaText(qId, text) {
+  const q = intrebari.find(q => q.id === qId);
+  if (q) q.text = text;
+}
+
+function actualizeazaVarianta(qId, vId, text) {
+  const q = intrebari.find(q => q.id === qId);
+  const v = q?.variante.find(v => v.id === vId);
+  if (v) v.text = text;
+}
+
+function seteazaCorecta(qId, vId, checked) {
+  const q = intrebari.find(q => q.id === qId);
+  if (!q) return;
+  if (q.tip === 'grila') {
+    q.variante.forEach(v => v.corecta = v.id === vId);
+  } else {
+    const v = q.variante.find(v => v.id === vId);
+    if (v) v.corecta = checked;
+  }
+}
+
+function salveazaTest() {
+  // Sincronizează textele din DOM
+  intrebari.forEach(q => {
+    const el = document.getElementById('text-' + q.id);
+    if (el) q.text = el.value.trim();
+    q.variante.forEach(v => {
+      const inputs = document.querySelectorAll(`#variante-${q.id} input[type="text"]`);
+      // deja sincronizate prin onchange
+    });
+  });
+
+  const titlu = document.getElementById('titlu').value.trim();
+  const descriere = document.getElementById('descriere').value.trim();
+  const deadline = document.getElementById('deadline').value;
+  const eroare = document.getElementById('eroare-salvare');
+
+  if (!titlu) { eroare.textContent = 'Titlul este obligatoriu.'; eroare.style.display='block'; return; }
+  if (intrebari.length === 0) { eroare.textContent = 'Adaugă cel puțin o întrebare.'; eroare.style.display='block'; return; }
+
+  for (const q of intrebari) {
+    if (!q.text) { eroare.textContent = 'Toate întrebările trebuie să aibă text.'; eroare.style.display='block'; return; }
+    if (q.variante.length < 2) { eroare.textContent = 'Fiecare întrebare trebuie să aibă cel puțin 2 variante.'; eroare.style.display='block'; return; }
+    if (!q.variante.some(v => v.corecta)) { eroare.textContent = 'Marchează cel puțin o variantă corectă pentru fiecare întrebare.'; eroare.style.display='block'; return; }
+  }
+  eroare.style.display = 'none';
+
+  const payload = {
+    titlu,
+    descriere,
+    deadline: deadline || null,
+    arata_raspunsuri: document.getElementById('arata_raspunsuri').checked,
+    disponibil_din: document.getElementById('disponibil_din').value || null,
+    intrebari: intrebari.map(q => ({
+      text: q.text,
+      tip: q.tip,
+      variante: q.variante.map(v => ({ text: v.text, corecta: v.corecta }))
+    }))
+  };
+
+  const url = TEST_EXISTENT ? '/test/' + TEST_EXISTENT + '/modifica/' : "{% url 'creeaza_test' curs.id %}";
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify(payload)
+  }).then(r => r.json()).then(d => {
+    if (d.ok) {
+window.location.href = "{% url 'profesor_curs_detail' curs.id %}";    } else {
+      eroare.textContent = d.error || 'Eroare la salvare.';
+      eroare.style.display = 'block';
+    }
+  });
+}
+// Adaugă prima întrebare automat doar dacă nu e modificare
+if (!TEST_EXISTENT) adaugaIntrebare();
+</script>
+{% endblock %}

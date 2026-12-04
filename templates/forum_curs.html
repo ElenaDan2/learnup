@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Forum — {{ curs.titlu }}{% endblock %}
+
+{% block content %}
+
+<a href="#lista-topicuri" class="sr-only sr-only-focusable"
+   style="position:absolute;top:8px;left:8px;padding:8px 16px;background:var(--primary);color:#111;border-radius:8px;font-weight:700;z-index:9999;text-decoration:none;">
+  Sari la lista de topicuri
+</a>
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'curs_detail' curs.id %}" style="color:var(--muted);text-decoration:none;">{{ curs.titlu }}</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--text);font-weight:600;">Forum</li>
+  </ol>
+</nav>
+
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap;">
+  <div>
+    <h1 style="margin:0 0 4px;font-size:1.4rem;">Forum</h1>
+    <p style="margin:0;font-size:0.875rem;color:var(--muted);">{{ curs.titlu }}</p>
+  </div>
+  <a href="{% url 'forum_topic_nou' curs.id %}" class="btn btn-primary"
+     style="display:inline-flex;align-items:center;gap:6px;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Topic nou
+  </a>
+</div>
+
+<!-- KPI-uri -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px;" role="list" aria-label="Statistici forum">
+  <div class="card" role="listitem" style="padding:14px;text-align:center;">
+    <div style="font-size:1.6rem;font-weight:800;color:var(--primary);">{{ total_topicuri }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Total topicuri</div>
+  </div>
+  <div class="card" role="listitem" style="padding:14px;text-align:center;">
+    <div style="font-size:1.6rem;font-weight:800;color:#16a34a;">{{ total_rezolvate }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Rezolvate</div>
+  </div>
+  <div class="card" role="listitem" style="padding:14px;text-align:center;">
+    <div style="font-size:1.6rem;font-weight:800;color:#d97706;">{{ total_nerezolvate }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Nerezolvate</div>
+  </div>
+</div>
+
+<!-- Filtre + Cautare -->
+<div class="card" style="margin-bottom:20px;">
+  <form method="get" action="{% url 'forum_curs' curs.id %}"
+        style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;"
+        role="search" aria-label="Caută și filtrează topicuri">
+    <div style="flex:1;min-width:200px;">
+      <label for="cautare-forum" style="display:block;font-size:0.75rem;font-weight:600;color:var(--muted);margin-bottom:4px;">
+        Caută în forum
+      </label>
+      <input type="text" id="cautare-forum" name="q" value="{{ cautare }}"
+             placeholder="Titlu sau conținut..."
+             aria-label="Caută topicuri după titlu sau conținut"
+             style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;
+                    font-size:0.875rem;background:var(--bg);color:var(--text);">
+    </div>
+    <div style="min-width:140px;">
+      <label for="sortare-forum" style="display:block;font-size:0.75rem;font-weight:600;color:var(--muted);margin-bottom:4px;">
+        Sortează după
+      </label>
+      <select id="sortare-forum" name="sort"
+              aria-label="Sortează topicurile"
+              style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;
+                     font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="recent" {% if sortare == "recent" %}selected{% endif %}>Cele mai recente</option>
+        <option value="raspunsuri" {% if sortare == "raspunsuri" %}selected{% endif %}>Cele mai discutate</option>
+        <option value="vechi" {% if sortare == "vechi" %}selected{% endif %}>Cele mai vechi</option>
+      </select>
+    </div>
+    <div style="min-width:140px;">
+      <label for="filtru-forum" style="display:block;font-size:0.75rem;font-weight:600;color:var(--muted);margin-bottom:4px;">
+        Status
+      </label>
+      <select id="filtru-forum" name="filtru"
+              aria-label="Filtrează după status"
+              style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;
+                     font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="" {% if not filtru %}selected{% endif %}>Toate</option>
+        <option value="nerezolvat" {% if filtru == "nerezolvat" %}selected{% endif %}>Nerezolvate</option>
+        <option value="rezolvat" {% if filtru == "rezolvat" %}selected{% endif %}>Rezolvate</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-primary" style="padding:8px 14px;display:inline-flex;align-items:center;gap:4px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Caută
+      </button>
+      {% if cautare or filtru or sortare != "recent" %}
+      <a href="{% url 'forum_curs' curs.id %}" class="btn" style="padding:8px 14px;">Resetează</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+{% if messages %}
+  {% for message in messages %}
+  <div role="alert" style="padding:12px 16px;border-radius:10px;margin-bottom:12px;font-size:0.875rem;
+    {% if message.tags == 'error' %}background:#FEF2F2;border-left:3px solid #dc2626;color:#991B1B;
+    {% else %}background:#F0FDF4;border-left:3px solid #16a34a;color:#166534;{% endif %}">
+    {{ message }}
+  </div>
+  {% endfor %}
+{% endif %}
+
+<!-- Lista topicuri -->
+<div class="card" style="padding:0;overflow:hidden;" id="lista-topicuri" tabindex="-1">
+  {% if topicuri %}
+  <ul style="list-style:none;padding:0;margin:0;" role="list" aria-label="Topicuri forum" aria-live="polite">
+    {% for topic in topicuri %}
+    <li style="border-bottom:1px solid var(--border);">
+      <a href="{% url 'forum_topic' curs.id topic.id %}"
+         style="display:flex;align-items:center;gap:14px;padding:16px 20px;text-decoration:none;transition:background .15s;"
+         aria-label="{{ topic.titlu }}{% if topic.rezolvat %}, rezolvat{% endif %}, {{ topic.nr_raspunsuri }} răspunsuri, postat de {{ topic.autor.last_name }} {{ topic.autor.first_name }}"
+         onmouseover="this.style.background='var(--bg)'"
+         onmouseout="this.style.background=''">
+        <div style="width:40px;height:40px;border-radius:50%;flex-shrink:0;
+                    background:{% if topic.autor.role == 'professor' %}rgba(8,145,178,0.12){% else %}rgba(124,58,237,0.12){% endif %};
+                    display:flex;align-items:center;justify-content:center;" aria-hidden="true">
+          <span style="font-size:0.85rem;font-weight:700;
+                       color:{% if topic.autor.role == 'professor' %}#0e7490{% else %}#6d28d9{% endif %};">
+            {{ topic.autor.first_name|first }}{{ topic.autor.last_name|first }}
+          </span>
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px;">
+            <span style="font-weight:700;font-size:0.95rem;color:var(--text);">{{ topic.titlu }}</span>
+            {% if topic.rezolvat %}
+            <span style="background:#F0FDF4;color:#166534;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;" aria-label="Topic rezolvat">
+              Rezolvat
+            </span>
+            {% endif %}
+          </div>
+          <div style="font-size:0.78rem;color:var(--muted);">
+            {{ topic.autor.last_name }} {{ topic.autor.first_name }}
+            &nbsp;·&nbsp; {{ topic.creata_la|date:"d.m.Y H:i" }}
+          </div>
+        </div>
+        <div style="display:flex;gap:16px;align-items:center;flex-shrink:0;">
+          <div style="text-align:center;">
+            <div style="font-size:1rem;font-weight:700;color:var(--text);">{{ topic.nr_raspunsuri }}</div>
+            <div style="font-size:0.68rem;color:var(--muted);">răspunsuri</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:1rem;font-weight:700;color:var(--muted);">{{ topic.vizualizari }}</div>
+            <div style="font-size:0.68rem;color:var(--muted);">vizualizări</div>
+          </div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               style="color:var(--muted);" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </div>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <!-- Paginare -->
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav aria-label="Paginare topicuri" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;">
+    <p style="margin:0;font-size:0.82rem;color:var(--muted);">
+      Pagina {{ page_obj.number }} din {{ page_obj.paginator.num_pages }}
+      &nbsp;·&nbsp; {{ page_obj.paginator.count }} topicuri
+    </p>
+    <div style="display:flex;gap:4px;align-items:center;">
+      {% if page_obj.has_previous %}
+      <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru %}filtru={{ filtru }}&{% endif %}sort={{ sortare }}&page={{ page_obj.previous_page_number }}"
+         class="btn" style="padding:6px 12px;font-size:0.82rem;" aria-label="Pagina anterioară">
+        ‹ Anterior
+      </a>
+      {% endif %}
+      {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;
+                       border-radius:8px;background:var(--primary);color:#111;font-size:0.82rem;font-weight:700;"
+                aria-current="page" aria-label="Pagina {{ num }}, pagina curentă">{{ num }}</span>
+        {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+          <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru %}filtru={{ filtru }}&{% endif %}sort={{ sortare }}&page={{ num }}"
+             style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;
+                    border-radius:8px;border:1px solid var(--border);font-size:0.82rem;color:var(--text);text-decoration:none;"
+             aria-label="Pagina {{ num }}">{{ num }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if page_obj.has_next %}
+      <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru %}filtru={{ filtru }}&{% endif %}sort={{ sortare }}&page={{ page_obj.next_page_number }}"
+         class="btn" style="padding:6px 12px;font-size:0.82rem;" aria-label="Pagina următoare">
+        Următor ›
+      </a>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+
+  {% else %}
+  <div style="padding:48px;text-align:center;color:var(--muted);">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+         style="margin:0 auto 12px;display:block;opacity:0.3;" aria-hidden="true">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+    {% if cautare or filtru %}
+    <p style="margin:0 0 12px;font-size:0.9rem;font-weight:600;">Niciun topic găsit pentru filtrele aplicate.</p>
+    <a href="{% url 'forum_curs' curs.id %}" class="btn">Resetează filtrele</a>
+    {% else %}
+    <p style="margin:0 0 12px;font-size:0.9rem;font-weight:600;">Niciun topic încă.</p>
+    <a href="{% url 'forum_topic_nou' curs.id %}" class="btn btn-primary">Creează primul topic</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<style>
+  .sr-only-focusable:focus {
+    position:fixed !important;
+    clip:auto !important;
+    width:auto !important;
+    height:auto !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+
+{% endblock %}

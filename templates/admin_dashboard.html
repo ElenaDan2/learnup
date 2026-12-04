@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Admin — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li style="color:var(--text);font-weight:600;">Panou administrare</li>
+  </ol>
+</nav>
+
+<!-- Header -->
+<div class="card" style="margin-bottom:20px;">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+    <div>
+      <h1 style="margin:0 0 4px;font-size:1.4rem;">Bună, {{ user.first_name|default:user.username }}!</h1>
+      <p style="margin:0;font-size:0.875rem;color:var(--muted);">
+        Administrator — <strong>{{ user.universitate.nume }}</strong>
+        &nbsp;·&nbsp; Abonament:
+        <span style="font-weight:700;color:{% if user.universitate.abonament_activ %}#16a34a{% else %}#dc2626{% endif %};">
+          {% if user.universitate.abonament_activ %}Activ{% else %}Inactiv{% endif %}
+        </span>
+        &nbsp;·&nbsp; Plan: <strong>{{ user.universitate.get_tip_abonament_display }}</strong>
+      </p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="{% url 'admin_studenti' %}" class="btn" style="display:inline-flex;align-items:center;gap:6px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.5"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Studenți
+      </a>
+      <a href="{% url 'admin_profesori' %}" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.5"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M19 3v6M16.5 5.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Profesori
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- KPI-uri principale -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:24px;"
+     role="list" aria-label="Statistici generale">
+
+  <div class="card" role="listitem" style="text-align:center;padding:20px 16px;">
+    <div style="font-size:2rem;font-weight:800;color:var(--primary);">{{ studenti_activi }}</div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Studenți activi</div>
+    <div style="font-size:0.72rem;color:var(--muted);">din {{ studenti_total }} înregistrați</div>
+  </div>
+
+  <div class="card" role="listitem" style="text-align:center;padding:20px 16px;">
+    <div style="font-size:2rem;font-weight:800;color:#7c3aed;">{{ profesori_activi }}</div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Profesori activi</div>
+    <div style="font-size:0.72rem;color:var(--muted);">din {{ profesori_total }} înregistrați</div>
+  </div>
+
+  <div class="card" role="listitem" style="text-align:center;padding:20px 16px;">
+    <div style="font-size:2rem;font-weight:800;color:#0891b2;">{{ cursuri_active }}</div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Cursuri active</div>
+    <div style="font-size:0.72rem;color:var(--muted);">din {{ cursuri_total }} total</div>
+  </div>
+
+  <div class="card" role="listitem" style="text-align:center;padding:20px 16px;">
+    <div style="font-size:2rem;font-weight:800;color:#d97706;">{{ lectii_total }}</div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Lecții</div>
+    <div style="font-size:0.72rem;color:var(--muted);">în toate cursurile</div>
+  </div>
+
+  <div class="card" role="listitem" style="text-align:center;padding:20px 16px;">
+    <div style="font-size:2rem;font-weight:800;color:#16a34a;">{{ materiale_total }}</div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Materiale</div>
+    <div style="font-size:0.72rem;color:var(--muted);">PDF, video, docx</div>
+  </div>
+
+  <div class="card" role="listitem" style="text-align:center;padding:20px 16px;">
+    <div style="font-size:2rem;font-weight:800;color:#0f172a;">{{ facultati_total }}</div>
+    <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">Facultăți active</div>
+    <div style="font-size:0.72rem;color:var(--muted);">în universitate</div>
+  </div>
+
+</div>
+
+<!-- Bara capacitate abonament -->
+<div class="card" style="margin-bottom:24px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+    <h2 style="margin:0;font-size:1rem;font-weight:700;">Capacitate abonament</h2>
+    <span style="font-size:0.875rem;font-weight:700;
+      color:{% if studenti_procent >= 90 %}#dc2626{% elif studenti_procent >= 75 %}#d97706{% else %}#16a34a{% endif %};">
+      {{ studenti_activi }} / {{ studenti_max }} studenți
+    </span>
+  </div>
+  <div style="background:var(--border);border-radius:999px;height:10px;overflow:hidden;"
+       role="progressbar"
+       aria-valuenow="{{ studenti_procent }}" aria-valuemin="0" aria-valuemax="100"
+       aria-label="{{ studenti_activi }} din {{ studenti_max }} studenți activi">
+    <div style="height:10px;border-radius:999px;width:{{ studenti_procent }}%;
+      background:{% if studenti_procent >= 90 %}#dc2626{% elif studenti_procent >= 75 %}#f59e0b{% else %}#16a34a{% endif %};
+      transition:width .6s ease;"></div>
+  </div>
+  <p style="font-size:0.78rem;color:var(--muted);margin:8px 0 0;">
+    {{ studenti_procent }}% din capacitatea planului {{ user.universitate.get_tip_abonament_display }} utilizată
+  </p>
+  {% if studenti_procent >= 90 %}
+  <div style="margin-top:12px;padding:12px 14px;background:#FEF2F2;border-radius:10px;
+              border-left:3px solid #dc2626;" role="alert">
+    <p style="margin:0;font-size:0.82rem;color:#991B1B;line-height:1.5;">
+      Te apropii de limita abonamentului. Actualizează planul pentru a putea adăuga mai mulți studenți.
+    </p>
+  </div>
+  {% endif %}
+  {% if studenti_fara_grupa > 0 %}
+  <div style="margin-top:10px;padding:10px 14px;background:#FFF7ED;border-radius:10px;
+              border-left:3px solid #f59e0b;">
+    <p style="margin:0;font-size:0.82rem;color:#92400e;line-height:1.5;">
+       {{ studenti_fara_grupa }} studenți nu sunt alocați la nicio grupă.
+      <a href="{% url 'admin_studenti' %}" style="color:#92400e;font-weight:700;">Alocă grupele →</a>
+    </p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Grid: Actiuni rapide + Activitate recenta -->
+<div style="display:grid;grid-template-columns:280px 1fr;gap:24px;align-items:start;">
+
+  <!-- Actiuni rapide -->
+  <div class="card">
+    <h2 style="margin:0 0 16px;font-size:1rem;font-weight:700;">Acțiuni rapide</h2>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <a href="{% url 'admin_studenti' %}" class="btn" style="text-align:center;width:100%;">
+         Gestionează studenți
+      </a>
+      <a href="{% url 'admin_profesori' %}" class="btn" style="text-align:center;width:100%;">
+         Gestionează profesori
+      </a>
+    </div>
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+      <h3 style="font-size:0.85rem;font-weight:700;margin:0 0 12px;color:var(--muted);">Informații abonament</h3>
+      <div style="font-size:0.82rem;display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--muted);">Cod universitate</span>
+          <strong>{{ user.universitate.cod }}</strong>
+        </div>
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--muted);">Plan</span>
+          <strong>{{ user.universitate.get_tip_abonament_display }}</strong>
+        </div>
+        {% if user.universitate.data_expirare %}
+        <div style="display:flex;justify-content:space-between;">
+          <span style="color:var(--muted);">Expiră</span>
+          <strong>{{ user.universitate.data_expirare|date:"d.m.Y" }}</strong>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Activitate recenta -->
+  <div class="card">
+    <h2 style="margin:0 0 16px;font-size:1rem;font-weight:700;">Activitate recentă</h2>
+    {% if activitate_recenta %}
+    <div style="overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;font-size:0.875rem;">
+        <caption class="sr-only">Ultimele lecții completate de studenți</caption>
+        <thead>
+          <tr style="border-bottom:2px solid var(--border);">
+            <th scope="col" style="text-align:left;padding:8px 12px;color:var(--muted);font-weight:600;">Student</th>
+            <th scope="col" style="text-align:left;padding:8px 12px;color:var(--muted);font-weight:600;">Lecție</th>
+            <th scope="col" style="text-align:left;padding:8px 12px;color:var(--muted);font-weight:600;">Curs</th>
+            <th scope="col" style="text-align:left;padding:8px 12px;color:var(--muted);font-weight:600;">Data</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in activitate_recenta %}
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:8px 12px;">{{ p.student.first_name }} {{ p.student.last_name }}</td>
+            <td style="padding:8px 12px;">{{ p.lectie.titlu }}</td>
+            <td style="padding:8px 12px;color:var(--muted);">{{ p.lectie.curs.titlu }}</td>
+            <td style="padding:8px 12px;color:var(--muted);font-size:0.8rem;">
+              {{ p.completat_la|date:"d.m.Y H:i" }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p style="color:var(--muted);font-size:0.875rem;">Nicio activitate înregistrată încă.</p>
+    {% endif %}
+  </div>
+
+</div>
+
+{% endblock %}

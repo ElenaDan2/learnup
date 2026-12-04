@@ -1,0 +1,404 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — LearnUp{% endblock %}
+
+{% block content %}
+
+{% if user.role == "university_admin" and user.universitate %}
+<!-- DASHBOARD ADMIN -->
+<section class="card" style="margin-bottom: 20px;">
+  <h1>Bună, {{ user.first_name|default:user.username }}!</h1>
+  <p>Rolul tău: <strong>{{ user.get_role_display }}</strong> — {{ user.universitate.nume }}</p>
+</section>
+
+<section class="card" style="margin-bottom: 20px;">
+  <h2 style="margin: 0 0 16px;">Panou administrare</h2>
+  <p><strong>Cod universitate:</strong> {{ user.universitate.cod }}</p>
+  <p><strong>Abonament activ:</strong> {% if user.universitate.abonament_activ %}Da{% else %}Nu{% endif %}</p>
+  <div class="actions" style="margin-top: 16px;">
+    <a href="{% url 'admin_studenti' %}" class="btn btn-primary">Gestionează studenți</a>
+  </div>
+</section>
+
+<section class="card" style="margin-top: 20px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+    <h3 style="margin:0; font-size:0.95rem; font-weight:700;">Studenți activi</h3>
+    <span style="font-size:0.85rem; font-weight:700;
+      color:{% if studenti_procent >= 90 %}#dc2626{% elif studenti_procent >= 75 %}#d97706{% else %}#166534{% endif %};">
+      {{ studenti_count }} / {{ studenti_max }}
+    </span>
+  </div>
+  <div style="background:var(--border); border-radius:999px; height:8px; overflow:hidden;"
+       role="progressbar" aria-valuenow="{{ studenti_procent }}"
+       aria-valuemin="0" aria-valuemax="100"
+       aria-label="{{ studenti_count }} din {{ studenti_max }} studenți activi">
+    <div style="height:8px; border-radius:999px; width:{{ studenti_procent }}%;
+      background:{% if studenti_procent >= 90 %}#dc2626{% elif studenti_procent >= 75 %}#f59e0b{% else %}#16a34a{% endif %};
+      transition:width .6s ease;">
+    </div>
+  </div>
+  <p style="font-size:0.78rem; color:var(--muted); margin:8px 0 0;">
+    {{ studenti_procent }}% din capacitatea abonamentului utilizată
+  </p>
+  {% if studenti_procent >= 90 %}
+  <div style="margin-top:12px; padding:10px 14px; background:#FEF2F2; border-radius:10px;
+              border-left:3px solid #dc2626; display:flex; align-items:center; gap:10px;">
+    <span style="font-size:1rem;">⚠️</span>
+    <p style="margin:0; font-size:0.82rem; color:#991B1B; line-height:1.4;">
+      Te apropii de limita abonamentului. <strong>Actualizează planul</strong> pentru a putea adăuga mai mulți studenți.
+    </p>
+  </div>
+  {% endif %}
+
+  <div style="display:flex; gap:16px; margin-top:16px; padding-top:16px; border-top:1px solid var(--border);">
+    <div>
+      <div style="font-size:1.1rem; font-weight:700;">{{ profesori_count }}</div>
+      <div style="font-size:0.78rem; color:var(--muted);">Profesori activi</div>
+    </div>
+    <div>
+      <div style="font-size:1.1rem; font-weight:700;">{{ studenti_max }}</div>
+      <div style="font-size:0.78rem; color:var(--muted);">Limită abonament</div>
+    </div>
+  </div>
+</section>
+
+{% elif user.role == "student" %}
+<!-- DASHBOARD STUDENT -->
+
+<div class="fade-in" style="border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:24px;">
+  <div style="padding:20px 24px; display:flex; align-items:flex-start; justify-content:space-between; gap:16px;">
+    <div>
+      <h1 style="margin:0 0 4px; font-size:1.4rem;">Bună, {{ user.first_name|default:user.username }}!</h1>
+      {% if user.grupa %}
+      <p style="font-size:0.82rem; color:var(--muted); margin:0 0 8px;">
+        {{ user.grupa.specializare.facultate.acronim }} &nbsp;·&nbsp;
+        {{ user.grupa.specializare.nume }} &nbsp;·&nbsp;
+        Grupa {{ user.grupa.nume }} &nbsp;·&nbsp;
+        Anul {{ user.grupa.an_studiu }}
+      </p>
+      {% endif %}
+      <p style="font-size:0.9rem; margin:0; color:var(--muted);">
+        {% if progres_total == 100 %}Ai completat toate lecțiile. Felicitări!
+        {% elif progres_total > 0 %}Ai completat {{ progres_total }}% din lecții. Continuă!
+        {% else %}Bun venit pe platformă. Începe primul curs!{% endif %}
+      </p>
+    </div>
+    {% if ultima_lectie %}
+    <a href="{% url 'lectie' ultima_lectie.curs.id ultima_lectie.id %}"
+       class="btn btn-primary" style="white-space:nowrap; flex-shrink:0; margin-top:4px;"
+       aria-label="Continuă lecția {{ ultima_lectie.titlu }}">Continuă →</a>
+    {% endif %}
+  </div>
+  {% if citat_zilei %}
+  <div style="border-top:1px solid var(--border); padding:12px 24px; background:#FAEEDA; display:flex; align-items:center; gap:12px;">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;">
+      <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z" stroke="#854F0B" stroke-width="1.5" stroke-linejoin="round"/>
+    </svg>
+    <p style="font-size:0.85rem; color:#633806; font-style:italic; margin:0; flex:1; line-height:1.5;">„{{ citat_zilei.text }}"</p>
+    {% if citat_zilei.autor %}
+    <span style="font-size:0.78rem; color:#854F0B; font-weight:600; flex-shrink:0;">— {{ citat_zilei.autor }}</span>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- KPI-uri -->
+<div class="kpi-row fade-in" role="list" aria-label="Statistici progres" style="margin-bottom:24px;">
+  <div class="kpi-card" role="listitem">
+    <div class="kpi-val">{{ progres_total }}%</div>
+    <div class="kpi-label">Progres general</div>
+    <div class="kpi-mini-bar" role="progressbar"
+         aria-valuenow="{{ progres_total }}" aria-valuemin="0" aria-valuemax="100"
+         aria-label="Progres general {{ progres_total }}%">
+      <div class="kpi-mini-fill" style="--procent:{{ progres_total }}%;"></div>
+    </div>
+  </div>
+  <div class="kpi-card" role="listitem">
+    <div class="kpi-val">
+      {{ total_completate }}
+      <span style="font-size:1rem; font-weight:400; color:var(--muted);">/ {{ total_lectii }}</span>
+    </div>
+    <div class="kpi-label">Lecții completate</div>
+    <div class="kpi-mini-bar" role="progressbar"
+         aria-valuenow="{{ total_completate }}" aria-valuemin="0" aria-valuemax="{{ total_lectii }}"
+         aria-label="{{ total_completate }} din {{ total_lectii }} lecții completate">
+      <div class="kpi-mini-fill" style="--procent:{{ progres_total }}%;"></div>
+    </div>
+  </div>
+  <div class="kpi-card" role="listitem">
+    <div class="kpi-val">{{ cursuri|length }}</div>
+    <div class="kpi-label">Cursuri active</div>
+    <div class="kpi-mini-bar">
+      <div class="kpi-mini-fill" style="width:100%;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Grid: Cursuri+Activitate / Accesibilitate -->
+<div class="fade-in" style="display:grid; grid-template-columns:1fr 340px; gap:24px; align-items:start;">
+
+  <!-- Coloana stanga: Cursuri + Activitate recenta -->
+  <div>
+    {% if cursuri %}
+    <h2 class="section-title" style="margin-bottom:12px;">Cursurile tale</h2>
+    <div class="course-list">
+      {% for curs in cursuri_recente %}
+      <a href="{% url 'cursurile_mele' %}" class="course-row"
+         aria-label="{{ curs.titlu }}, {{ curs.progres_student }} din {{ curs.progres_total_lectii }} lecții completate">
+        <div class="course-icon" aria-hidden="true">📖</div>
+        <div class="course-info">
+          <h3>{{ curs.titlu }}</h3>
+          <p class="course-meta">
+            <strong style="color:var(--text);">{{ curs.progres_student }}/{{ curs.progres_total_lectii }}</strong>
+            lecții completate
+            {% if curs.descriere %} · {{ curs.descriere|truncatewords:8 }}{% endif %}
+          </p>
+          <div style="background:var(--border); border-radius:999px; height:5px; margin-top:6px;"
+               role="progressbar"
+               aria-valuenow="{{ curs.progres_procent }}"
+               aria-valuemin="0" aria-valuemax="100"
+               aria-label="Progres {{ curs.titlu }}: {{ curs.progres_procent }}%">
+            <div class="progress-bar-fill" style="--procent:{{ curs.progres_procent }}%;"></div>
+          </div>
+        </div>
+        <div class="course-pct" aria-hidden="true">{{ curs.progres_procent }}%</div>
+      </a>
+      {% endfor %}
+      {% if cursuri|length > 3 %}
+<div style="text-align:right; margin-top:8px;">
+  <a href="{% url 'cursurile_mele' %}" style="font-size:0.85rem; color:var(--primary); text-decoration:none; font-weight:600;">Vezi toate cursurile →</a>
+</div>
+{% endif %}
+    </div>
+    {% else %}
+    <div class="card">
+      <p style="color:var(--muted);">Nu există cursuri disponibile momentan.</p>
+    </div>
+    {% endif %}
+
+    {% if activitate_recenta %}
+<h2 class="section-title" style="margin:24px 0 12px;">Activitate recentă</h2>
+<div class="card" style="padding:0; overflow:hidden;">
+  {% for p in activitate_recenta %}
+  <a href="{% url 'lectie' p.lectie.curs.id p.lectie.id %}"
+     class="activitate-row {% if not forloop.last %}activitate-row-border{% endif %}"
+     aria-label="{{ p.lectie.titlu }}, {{ p.lectie.curs.titlu }}">
+    <div class="activitate-icon {% if p.completat %}activitate-icon-ok{% else %}activitate-icon-pending{% endif %}"
+         aria-hidden="true">
+      {% if p.completat %}✓{% else %}▶{% endif %}
+    </div>
+    <div style="flex:1; min-width:0;">
+      <p style="font-size:0.875rem; font-weight:600; margin:0 0 2px;
+                white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+        {{ p.lectie.titlu }}
+      </p>
+      <p style="font-size:0.75rem; color:var(--muted); margin:0;">
+        {{ p.lectie.curs.titlu }}
+      </p>
+    </div>
+    <div style="font-size:0.72rem; color:var(--muted); white-space:nowrap; flex-shrink:0;">
+      {{ p.ultima_accesare|timesince }} în urmă
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+  </div>
+
+<!-- Coloana dreapta: Anunturi + Accesibilitate -->
+  <div>
+    {% if anunturi_recente %}
+    <h2 class="section-title" style="margin-bottom:12px;">
+      Anunțuri
+      {% if anunturi_noi_count > 0 %}
+ <span class="badge-nou-pulse" style="font-size:0.7rem; font-weight:700; color:#854F0B; background:#FAEEDA; padding:2px 8px; border-radius:999px; margin-left:6px;">{{ anunturi_noi_count }} nou</span>
+      {% endif %}
+    </h2>
+<div class="card" style="padding:0; overflow:hidden; margin-bottom:20px;">
+     <div style="max-height:280px; overflow-y:auto;">
+      {% for anunt in anunturi_recente %}
+      <a href="{% url 'curs_detail' anunt.curs.id %}"
+         style="display:block; padding:12px 16px; border-bottom:{% if not forloop.last %}1px solid var(--border){% else %}none{% endif %};
+                text-decoration:none; color:var(--text); transition:background .15s;
+                {% if anunt.este_nou %}background:rgba(245,158,11,0.05);{% endif %}"
+         onmouseover="this.style.background='var(--bg)'"
+         onmouseout="this.style.background='{% if anunt.este_nou %}rgba(245,158,11,0.05){% endif %}'">
+        <div style="display:flex; align-items:flex-start; gap:10px;">
+          <div style="width:28px; height:28px; border-radius:7px; background:#FAEEDA; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M18 4L6 8H4a1 1 0 00-1 1v6a1 1 0 001 1h2l1.5 4h2L8 16l10 4V4z" stroke="#854F0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div style="flex:1; min-width:0;">
+            <p style="font-size:0.82rem; font-weight:{% if anunt.este_nou %}700{% else %}500{% endif %}; margin:0 0 2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ anunt.titlu }}</p>
+            <p style="font-size:0.75rem; color:var(--muted); margin:0;">{{ anunt.curs.titlu }} · {{ anunt.creat_la|timesince }} în urmă</p>
+          </div>
+          {% if anunt.este_nou %}
+          <div aria-hidden="true" style="width:7px; height:7px; border-radius:50%; background:#f59e0b; flex-shrink:0; margin-top:4px;"></div>
+          {% endif %}
+        </div>
+      </a>
+      {% endfor %}
+      </div>
+      </div>
+    {% endif %}
+
+    <h2 class="section-title" style="margin-bottom:12px;">Accesibilitate</h2>
+      <div id="a11y-status" role="status" aria-live="polite"
+           style="font-size:0.78rem; color:var(--muted); margin-bottom:16px; min-height:18px;"></div>
+
+      <div class="preferinta-row" style="margin-bottom:16px;">
+        <div class="preferinta-info">
+          <span class="preferinta-label" id="dash-label-font">Font mărit</span>
+          <p class="preferinta-desc" id="dash-desc-font" style="margin:0;">
+            Text mai mare pentru lectură ușoară.
+          </p>
+        </div>
+        <div class="toggle-wrap">
+          <input type="checkbox" id="dash-font-mare" class="toggle-input a11y-toggle"
+                 role="switch"
+                 aria-labelledby="dash-label-font"
+                 aria-describedby="dash-desc-font"
+                 data-pref="font_mare"
+                 {% if user.font_mare %}checked{% endif %}>
+          <label for="dash-font-mare" class="toggle-label" aria-hidden="true"></label>
+        </div>
+      </div>
+
+      <div class="preferinta-row" style="margin-bottom:16px;">
+        <div class="preferinta-info">
+          <span class="preferinta-label" id="dash-label-contrast">Contrast ridicat</span>
+          <p class="preferinta-desc" id="dash-desc-contrast" style="margin:0;">
+            Culori mai contrastante pentru vizibilitate.
+          </p>
+        </div>
+        <div class="toggle-wrap">
+          <input type="checkbox" id="dash-contrast" class="toggle-input a11y-toggle"
+                 role="switch"
+                 aria-labelledby="dash-label-contrast"
+                 aria-describedby="dash-desc-contrast"
+                 data-pref="contrast_ridicat"
+                 {% if user.contrast_ridicat %}checked{% endif %}>
+          <label for="dash-contrast" class="toggle-label" aria-hidden="true"></label>
+        </div>
+      </div>
+
+      <div class="preferinta-row">
+        <div class="preferinta-info">
+          <span class="preferinta-label" id="dash-label-motion">Reducere animații</span>
+          <p class="preferinta-desc" id="dash-desc-motion" style="margin:0;">
+            Dezactivează tranzițiile din interfață.
+          </p>
+        </div>
+        <div class="toggle-wrap">
+          <input type="checkbox" id="dash-motion" class="toggle-input a11y-toggle"
+                 role="switch"
+                 aria-labelledby="dash-label-motion"
+                 aria-describedby="dash-desc-motion"
+                 data-pref="reduce_motion"
+                 {% if user.reduce_motion %}checked{% endif %}>
+          <label for="dash-motion" class="toggle-label" aria-hidden="true"></label>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+function getPrefs() {
+  return {
+    font_mare:        document.getElementById('dash-font-mare').checked,
+    contrast_ridicat: document.getElementById('dash-contrast').checked,
+    reduce_motion:    document.getElementById('dash-motion').checked,
+  };
+}
+
+document.querySelectorAll('.a11y-toggle').forEach(toggle => {
+  toggle.addEventListener('change', () => {
+    const status = document.getElementById('a11y-status');
+    status.textContent = 'Se salvează...';
+    fetch("{% url 'preferinte_ajax' %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': '{{ csrf_token }}',
+      },
+      body: JSON.stringify(getPrefs()),
+    })
+    .then(r => r.json())
+.then(data => {
+      status.textContent = data.ok ? '✓ Salvat' : 'Eroare la salvare.';
+      if (data.ok) {
+        setTimeout(() => { status.textContent = ''; }, 2000);
+        const prefs = getPrefs();
+        document.body.classList.toggle('font-mare', prefs.font_mare);
+        document.body.classList.toggle('contrast-ridicat', prefs.contrast_ridicat);
+        document.body.classList.toggle('reduce-motion', prefs.reduce_motion);
+      }
+    })
+    .catch(() => { status.textContent = 'Eroare la salvare.'; });
+  });
+});
+</script>
+
+{% else %}
+<!-- DASHBOARD GENERIC -->
+<section class="card">
+  <h1>Bună, {{ user.first_name|default:user.username }}!</h1>
+  {% if user.grupa %}
+  <p style="font-size:0.82rem; color:var(--muted); margin:4px 0 0;">
+    {{ user.grupa.specializare.facultate.nume }} &nbsp;·&nbsp;
+    {{ user.grupa.specializare.nume }} &nbsp;·&nbsp;
+    Grupa {{ user.grupa.nume }} &nbsp;·&nbsp;
+    Anul {{ user.grupa.an_studiu }}
+  </p>
+  {% endif %}
+  <p>Rolul tău: <strong>{{ user.get_role_display }}</strong></p>
+</section>
+{% endif %}
+
+<style>
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) .fade-in {
+    opacity: 0;
+    transform: translateY(12px);
+    animation: fadeUp .4s ease forwards;
+  }
+  body:not(.reduce-motion) .fade-in:nth-child(1) { animation-delay: .05s }
+  body:not(.reduce-motion) .fade-in:nth-child(2) { animation-delay: .12s }
+  body:not(.reduce-motion) .fade-in:nth-child(3) { animation-delay: .19s }
+  body:not(.reduce-motion) .fade-in:nth-child(4) { animation-delay: .26s }
+  body:not(.reduce-motion) .fade-in:nth-child(5) { animation-delay: .33s }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+body:not(.reduce-motion) .kpi-mini-fill,
+body:not(.reduce-motion) .progress-bar-fill {
+  animation: growBar .8s ease forwards;
+  animation-delay: .3s;
+}
+@keyframes growBar {
+  from { width: 0; }
+  to { width: var(--procent, 100%); }
+}
+
+  body:not(.reduce-motion) .badge-nou-pulse {
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.4); }
+    50% { box-shadow: 0 0 0 5px rgba(245,158,11,0); }
+  }
+}
+</style>
+
+<script>
+{% if user.reduce_motion %}
+document.body.classList.add('reduce-motion');
+{% endif %}
+</script>
+
+{% endblock %}

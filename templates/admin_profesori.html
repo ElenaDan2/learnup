@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Gestionare profesori — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'admin_dashboard' %}" style="color:var(--muted);text-decoration:none;">Panou administrare</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--text);font-weight:600;">Profesori</li>
+  </ol>
+</nav>
+
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap;">
+  <div>
+    <h1 style="margin:0 0 4px;font-size:1.4rem;">Profesori</h1>
+    <p style="margin:0;font-size:0.875rem;color:var(--muted);">{{ user.universitate.nume }}</p>
+  </div>
+  <button onclick="document.getElementById('modal-adauga').style.display='flex'"
+          class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px;">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Adaugă profesor
+  </button>
+</div>
+
+<!-- KPI-uri -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px;" role="list">
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:var(--primary);">{{ profesori_total }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Total înregistrați</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:#16a34a;">{{ profesori_activi }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Activi</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:var(--muted);">{{ page_obj.paginator.count }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Găsiți</div>
+  </div>
+</div>
+
+<!-- Filtre -->
+<div class="card" style="margin-bottom:20px;">
+  <form method="get" action="{% url 'admin_profesori' %}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+    <div style="flex:1;min-width:200px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Caută</label>
+      <input type="text" name="q" value="{{ cautare }}" placeholder="Nume sau email..."
+             style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+    </div>
+    <div style="min-width:130px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Status</label>
+      <select name="status" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="">Toți</option>
+        <option value="activ" {% if filtru_status == "activ" %}selected{% endif %}>Activi</option>
+        <option value="inactiv" {% if filtru_status == "inactiv" %}selected{% endif %}>Inactivi</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-primary" style="padding:8px 14px;display:inline-flex;align-items:center;gap:4px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Filtrează
+      </button>
+      {% if cautare or filtru_status %}
+      <a href="{% url 'admin_profesori' %}" class="btn" style="padding:8px 14px;">Resetează</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+{% if messages %}
+  {% for message in messages %}
+  <div role="alert" style="padding:12px 16px;border-radius:10px;margin-bottom:12px;font-size:0.875rem;
+    {% if message.tags == 'error' %}background:#FEF2F2;border-left:3px solid #dc2626;color:#991B1B;
+    {% elif message.tags == 'warning' %}background:#FFFBEB;border-left:3px solid #d97706;color:#92400e;
+    {% else %}background:#F0FDF4;border-left:3px solid #16a34a;color:#166534;{% endif %}">
+    {{ message }}
+  </div>
+  {% endfor %}
+{% endif %}
+
+<!-- Tabel -->
+<div class="card" style="padding:0;overflow:hidden;">
+  {% if profesori %}
+  <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;font-size:0.875rem;">
+      <caption class="sr-only">Lista profesorilor</caption>
+      <thead>
+        <tr style="border-bottom:2px solid var(--border);background:var(--bg);">
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Nume</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Email</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Cursuri</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Status</th>
+          <th scope="col" style="padding:12px 16px;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for profesor in profesori %}
+        <tr style="border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;"
+            onmouseover="this.style.background='var(--bg)'"
+            onmouseout="this.style.background=''"
+            onclick="window.location='{% url 'profesor_detalii_admin' profesor.id %}'">
+          <td style="padding:12px 16px;">
+            <div style="font-weight:600;font-size:0.9rem;">{{ profesor.last_name }} {{ profesor.first_name }}</div>
+          </td>
+          <td style="padding:12px 16px;color:var(--muted);font-size:0.82rem;">{{ profesor.email }}</td>
+          <td style="padding:12px 16px;">
+            <span style="background:rgba(8,145,178,0.1);color:#0e7490;padding:2px 8px;border-radius:6px;font-size:0.78rem;font-weight:600;">
+              {{ profesor.cursuri_predate.count }} cursuri
+            </span>
+          </td>
+          <td style="padding:12px 16px;">
+            {% if profesor.activ %}
+              <span style="display:inline-flex;align-items:center;gap:4px;background:#F0FDF4;color:#166534;padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:600;">
+                <svg width="7" height="7" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#16a34a"/></svg>Activ
+              </span>
+            {% else %}
+              <span style="display:inline-flex;align-items:center;gap:4px;background:#F8FAFC;color:var(--muted);padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:600;border:1px solid var(--border);">
+                <svg width="7" height="7" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#94a3b8"/></svg>Inactiv
+              </span>
+            {% endif %}
+          </td>
+          <td style="padding:12px 16px;text-align:right;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;">
+    <p style="margin:0;font-size:0.82rem;color:var(--muted);">
+      Pagina {{ page_obj.number }} din {{ page_obj.paginator.num_pages }}
+      &nbsp;·&nbsp; {{ page_obj.paginator.count }} profesori găsiți
+    </p>
+    <div style="display:flex;gap:4px;align-items:center;">
+      {% if page_obj.has_previous %}
+      <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru_status %}status={{ filtru_status }}&{% endif %}page={{ page_obj.previous_page_number }}"
+         class="btn" style="padding:6px 12px;font-size:0.82rem;">‹ Anterior</a>
+      {% endif %}
+      {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;background:var(--primary);color:#fff;font-size:0.82rem;font-weight:700;">{{ num }}</span>
+        {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+          <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru_status %}status={{ filtru_status }}&{% endif %}page={{ num }}"
+             style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--border);font-size:0.82rem;color:var(--text);text-decoration:none;">{{ num }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if page_obj.has_next %}
+      <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru_status %}status={{ filtru_status }}&{% endif %}page={{ page_obj.next_page_number }}"
+         class="btn" style="padding:6px 12px;font-size:0.82rem;">Următor ›</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div style="padding:48px;text-align:center;color:var(--muted);">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 12px;display:block;opacity:0.35;" aria-hidden="true">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+    </svg>
+    <p style="margin:0;font-size:0.9rem;">Niciun profesor găsit.</p>
+    {% if cautare or filtru_status %}
+    <a href="{% url 'admin_profesori' %}" style="font-size:0.82rem;color:var(--primary);margin-top:8px;display:inline-block;">Resetează filtrele</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- MODAL Adaugă profesor -->
+<div id="modal-adauga" role="dialog" aria-modal="true" aria-labelledby="modal-adauga-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:440px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <h2 id="modal-adauga-titlu" style="margin:0;font-size:1.1rem;font-weight:700;">Adaugă profesor</h2>
+      <button onclick="document.getElementById('modal-adauga').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p style="margin:0 0 20px;font-size:0.82rem;color:var(--muted);">
+      Email generat automat: <strong>prof.inițiale + număr @{{ domeniu_preview }}</strong>
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="adauga_profesor">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div>
+          <label for="prof-prenume" style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Prenume <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="prof-prenume" name="first_name" required oninput="updateProfPreview()"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+        <div>
+          <label for="prof-nume" style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Nume <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="prof-nume" name="last_name" required oninput="updateProfPreview()"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+      </div>
+      <div id="prof-email-preview-wrap" style="display:none;margin-bottom:20px;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;">
+        <p style="margin:0;font-size:0.78rem;color:var(--muted);">Email generat (preview):</p>
+        <p id="prof-email-preview" style="margin:4px 0 0;font-size:0.9rem;font-weight:600;color:var(--text);"></p>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-adauga').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;">Adaugă</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const DOMENIU_PROF = "{{ domeniu_preview }}";
+
+function primaLiteraProf(text) {
+  text = text.trim().split('-')[0].split(' ')[0];
+  text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  text = text.replace(/[^a-zA-Z]/g, '');
+  return text ? text[0].toLowerCase() : '';
+}
+
+function updateProfPreview() {
+  const prenume = document.getElementById('prof-prenume').value;
+  const nume    = document.getElementById('prof-nume').value;
+  const wrap    = document.getElementById('prof-email-preview-wrap');
+  const prev    = document.getElementById('prof-email-preview');
+  if (prenume.trim() && nume.trim()) {
+    const initiale = primaLiteraProf(prenume) + primaLiteraProf(nume);
+    prev.textContent = 'prof.' + initiale + 'N@' + DOMENIU_PROF + '  (N = număr automat)';
+    wrap.style.display = 'block';
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+document.getElementById('modal-adauga').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
+</script>
+{% endblock %}

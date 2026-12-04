@@ -1,0 +1,1321 @@
+{% extends "base.html" %}
+{% block title %}{{ curs.titlu }} — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'cursurile_mele' %}" style="color:var(--muted);text-decoration:none;">Cursurile mele</a></li>
+    <li aria-hidden="true">›</li>
+    <li aria-current="page" style="color:var(--text);font-weight:600;">{{ curs.titlu }}</li>
+  </ol>
+</nav>
+
+<div style="background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px 26px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+  <div style="flex:1;">
+<h1 style="font-size:1.5rem;font-weight:700;margin:0 0 6px;">{{ curs.titlu }}</h1>
+<p style="font-size:0.875rem;color:var(--muted);margin:0 0 14px;">
+      {{ curs.cod_curs }}{% if curs.an_studiu %} · Anul {{ curs.an_studiu }}{% endif %}{% if curs.semestru %} · Semestrul {{ curs.semestru }}{% endif %}{% if curs.credite %} · {{ curs.credite }} credite{% endif %}{% if curs.profesor %} · Prof. {{ curs.profesor.get_full_name }}{% endif %}
+    </p>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="flex:1;height:4px;background:var(--border);border-radius:999px;overflow:hidden;" role="progressbar"  aria-label="Progres curs {{ progres_procent }}%"
+     aria-valuenow="{{ progres_procent }}" aria-valuemin="0" aria-valuemax="100">
+        <div style="height:4px;background:#f59e0b;border-radius:999px;width:{{ progres_procent }}%;"></div>
+      </div>
+      <span style="font-size:0.8rem;font-weight:700;color:#854F0B;flex-shrink:0;">{{ progres_procent }}% completat</span>
+    </div>
+  </div>
+  {% if lectii.first %}
+  <a href="{% url 'lectie' curs.id lectii.first.id %}" class="btn btn-primary" style="flex-shrink:0;">Continuă →</a>
+  {% endif %}
+</div>
+
+{% if anunturi %}
+<div class="sectiune-curs" id="anunturi" style="margin-bottom:8px;">
+  <button type="button" class="sectiune-header" tabindex="0" onclick="toggleSectiune(this)" aria-expanded="true">
+    <div class="sectiune-icon" style="background:#FAEEDA;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 4L6 8H4a1 1 0 00-1 1v6a1 1 0 001 1h2l1.5 4h2L8 16l10 4V4z" stroke="#854F0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div style="flex:1;">
+      <span class="sectiune-titlu">Anunțuri</span>
+      <span class="sectiune-sub">{{ anunturi|length }} anunț{% if anunturi|length != 1 %}uri{% endif %}{% if anunturi_noi > 0 %} · {{ anunturi_noi }} necitit{% if anunturi_noi != 1 %}e{% endif %}{% endif %}</span>
+    </div>
+    {% if anunturi_noi > 0 %}
+    <span class="badge-nou">{{ anunturi_noi }} Nou{% if anunturi_noi != 1 %}{% endif %}</span>
+    {% endif %}
+    <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="sectiune-body open">
+    {% for anunt in anunturi %}
+    <div style="padding:14px 18px;border-bottom:{% if not forloop.last %}1px solid var(--border){% else %}none{% endif %};" id="anunt-{{ anunt.id }}">
+      <div style="display:flex;align-items:flex-start;gap:10px;">
+        <div style="flex:1;">
+          <p style="font-size:0.875rem;font-weight:700;margin:0 0 4px;display:flex;align-items:center;gap:8px;">
+            {{ anunt.titlu }}
+            {% if anunt.este_nou %}<span class="badge-nou" id="badge-{{ anunt.id }}">Nou</span>{% endif %}
+          </p>
+          <p style="font-size:0.82rem;color:var(--muted);margin:0 0 6px;line-height:1.5;">{{ anunt.text }}</p>
+          <p style="font-size:0.72rem;color:var(--muted);margin:0;">{{ anunt.creat_la|date:"d M Y, H:i" }}</p>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="sectiune-curs" style="margin-bottom:8px;">
+  <button type="button" class="sectiune-header" tabindex="0" onclick="toggleSectiune(this)" aria-expanded="true">
+    <div class="sectiune-icon" style="background:#E6F1FB;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3l9 4-9 4-9-4 9-4z" stroke="#185FA5" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 11l9 4 9-4M3 16l9 4 9-4" stroke="#185FA5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div style="flex:1;">
+      <span class="sectiune-titlu">Lecții</span>
+      <span class="sectiune-sub">{{ lectii|length }} lecț{% if lectii|length == 1 %}ie{% else %}ii{% endif %} · {{ completate_ids|length }} completate</span>
+    </div>
+    <span style="font-size:0.75rem;font-weight:700;color:#27500A;background:#EAF3DE;padding:3px 10px;border-radius:999px;">{{ progres_procent }}%</span>
+    <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="sectiune-body open">
+    {% for lectie in lectii %}
+    <a href="{% url 'lectie' curs.id lectie.id %}"
+       style="display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:{% if not forloop.last %}1px solid var(--border){% else %}none{% endif %};text-decoration:none;color:var(--text);transition:background .15s;"
+       onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background=''">
+      <div style="width:22px;height:22px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;{% if lectie.id in completate_ids %}background:#EAF3DE;{% else %}border:1.5px solid var(--border);{% endif %}">
+        {% if lectie.id in completate_ids %}
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="#3B6D11" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        {% endif %}
+      </div>
+      <div style="flex:1;min-width:0;">
+<p style="font-size:0.95rem;font-weight:600;margin:0 0 6px;">{{ lectie.titlu }}</p>        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          {% for material in lectie.materiale.all %}
+          <span style="font-size:0.72rem;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:2px 8px;">{{ material.get_tip_fisier_display }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% if lectie.id in completate_ids %}
+      <span style="font-size:0.72rem;font-weight:600;color:#27500A;background:#EAF3DE;padding:3px 10px;border-radius:999px;flex-shrink:0;">Finalizată</span>
+      {% else %}
+      <span style="font-size:0.72rem;color:var(--muted);background:var(--bg);border:1px solid var(--border);padding:3px 10px;border-radius:999px;flex-shrink:0;">Neîncepută</span>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+
+<!-- Forum -->
+<div style="margin-bottom:8px;">
+  <a href="{% url 'forum_curs' curs.id %}"
+     style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;
+            background:var(--card);border:1px solid var(--border);border-radius:14px;
+            text-decoration:none;transition:border-color .2s;"
+     aria-label="Deschide forumul cursului {{ curs.titlu }}">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:36px;height:36px;border-radius:10px;background:rgba(245,158,11,0.12);
+                  display:flex;align-items:center;justify-content:center;" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+      </div>
+      <div>
+        <div style="font-weight:700;font-size:0.95rem;color:var(--text);">Forum</div>
+        <div style="font-size:0.78rem;color:var(--muted);">Discuții și întrebări despre curs</div>
+      </div>
+    </div>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         style="color:var(--muted);" aria-hidden="true">
+      <polyline points="9 18 15 12 9 6"/>
+    </svg>
+  </a>
+</div>
+
+
+{% if assignments %}
+<div class="sectiune-curs" id="assignments" style="margin-bottom:8px;">
+  <button type="button" class="sectiune-header" tabindex="0" onclick="toggleSectiune(this)" aria-expanded="false">
+    <div class="sectiune-icon" style="background:#FCEBEB;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" stroke="#A32D2D" stroke-width="1.5"/><path d="M7 9h10M7 13h6" stroke="#A32D2D" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </div>
+    <div style="flex:1;">
+      <span class="sectiune-titlu">Teme</span>
+      <span class="sectiune-sub">
+        {% if assignments|length == 1 %}
+          1 temă
+        {% else %}
+          {{ assignments|length }} teme
+        {% endif %}
+      </span> 
+    </div>
+    <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="sectiune-body">
+   {% for assignment in assignments %}
+<div style="padding:14px 18px;border-bottom:{% if not forloop.last %}1px solid var(--border){% else %}none{% endif %};">
+  <div style="display:flex;align-items:flex-start;gap:14px;">
+    <div style="flex:1;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <p style="font-size:0.875rem;font-weight:600;margin:0;">{{ assignment.titlu }}</p>
+        {% if assignment.fisier %}
+        <button type="button" onclick="veziEnunt('{{ assignment.fisier.url }}', '{{ assignment.titlu|escapejs }}')" class="btn" style="font-size:0.72rem; padding:2px 10px;" aria-label="Previzualizează enunțul pentru {{ assignment.titlu }}">👁 Vezi enunț</button>
+        <a href="{{ assignment.fisier.url }}" download class="btn" style="font-size:0.72rem; padding:2px 10px;" aria-label="Descarcă enunțul pentru {{ assignment.titlu }}">↓</a>
+        {% endif %}
+      </div>
+      <p style="font-size:0.78rem;color:var(--muted);margin:0 0 6px;">
+        {% if assignment.deadline %}Deadline: {{ assignment.deadline|date:"d M Y" }} · {% endif %}{{ assignment.descriere|truncatewords:12 }}
+      </p>
+      {% if assignment.submisie_mea %}
+        <span style="display:inline-flex;align-items:center;gap:5px;font-size:0.75rem;font-weight:600;color:#166534;background:rgba(22,163,74,0.10);border-radius:6px;padding:2px 10px;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 13l4 4L19 7" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Predat{% if assignment.submisie_mea.nota %} · Notă: {{ assignment.submisie_mea.nota }}{% endif %}
+        </span>
+      {% endif %}
+    </div>
+    {% if not assignment.submisie_mea.nota and not assignment.deadline_trecut %}
+    {% with deadline_trecut=assignment.deadline|date:"U" %}
+    <button type="button" class="btn btn-primary" style="font-size:0.78rem;padding:6px 14px;flex-shrink:0;"
+            onclick="deschideModalPreda({{ assignment.id }}, '{{ assignment.titlu|escapejs }}')">
+      {% if assignment.submisie_mea %}Reîncarc{% else %}Predă{% endif %}
+    </button>
+    {% endwith %}
+    {% endif %}
+  </div>
+  {% if assignment.submisie_mea and assignment.submisie_mea.feedback %}
+  <p style="font-size:0.78rem;color:var(--muted);margin:8px 0 0;padding:8px 10px;background:var(--bg);border-radius:8px;">
+    <strong>Feedback profesor:</strong> {{ assignment.submisie_mea.feedback }}
+  </p>
+  {% endif %}
+</div>
+{% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- SECTIUNE TEST AI -->
+{% if user.role == "student" %}
+{% if teste_profesor %}
+<div class="sectiune-curs" id="teste" style="margin-top:8px;">
+  <button type="button" class="sectiune-header" tabindex="0" onclick="toggleSectiune(this)" aria-expanded="false">
+    <div class="sectiune-icon" style="background:#FEF3C7;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" stroke="#D97706" stroke-width="1.5"/>
+        <rect x="9" y="3" width="6" height="4" rx="1" stroke="#D97706" stroke-width="1.5"/>
+        <path d="M9 12h6M9 16h4" stroke="#D97706" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div style="flex:1;">
+      <span class="sectiune-titlu">Teste</span>
+      <span class="sectiune-sub">{{ teste_profesor|length }} test{% if teste_profesor|length != 1 %}e{% endif %} disponibile</span>
+    </div>
+    <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+  <div class="sectiune-body">
+    {% for test in teste_profesor %}
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; border:1px solid var(--border); border-radius:12px;">
+      <div>
+        <p style="font-weight:600; margin:0 0 2px; font-size:0.9rem;">{{ test.titlu }}</p>
+        <p style="font-size:0.75rem; color:var(--muted); margin:0;">
+          {{ test.intrebari.count }} întrebări
+          {% if test.deadline %} · Deadline: {{ test.deadline|date:"d M Y, H:i" }}{% endif %}
+          {% if test.rezultat_meu %} · <span style="color:#16a34a; font-weight:600;">✓ Completat{% if test.rezultat_meu.nota %} — Notă: {{ test.rezultat_meu.nota }}{% endif %}</span>{% endif %}
+        </p>
+      </div>
+      {% if test.rezultat_meu %}
+      <a href="{% url 'rezultat_test_quiz' test.id %}" class="btn" style="font-size:0.78rem; padding:6px 14px;">Vezi rezultatul</a>
+      {% else %}
+      <a href="{% url 'sustine_test' test.id %}" class="btn btn-primary" style="font-size:0.78rem; padding:6px 14px;">Începe testul</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+<div class="sectiune-curs" style="margin-top:8px;" id="sectiune-test-ai">
+<button type="button" class="sectiune-header" tabindex="0" onclick="toggleTestAI(this)" aria-expanded="false" aria-controls="body-test-ai" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:32px;height:32px;border-radius:8px;background:#EEEDFE;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" stroke="#534AB7" stroke-width="1.5"/>
+          <rect x="9" y="3" width="6" height="4" rx="1" stroke="#534AB7" stroke-width="1.5"/>
+          <path d="M9 12h6M9 16h4" stroke="#534AB7" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <span style="font-weight:600;font-size:0.95rem;">Test generat de AI</span>
+        <span class="sectiune-sub">Testează-te pe materialele acestui curs</span>
+      </div>
+    </div>
+    <svg id="arrow-test-ai" width="16" height="16" viewBox="0 0 24 24" fill="none" style="transition:transform .2s;flex-shrink:0;">
+      <path d="M6 9l6 6 6-6" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+  </button>
+
+  <div id="body-test-ai" style="display:none; border-top:1px solid var(--border);">
+
+    <!-- STAREA 1: Configurare -->
+    <div id="ai-config" style="padding:20px;">
+      <p style="font-size:0.85rem;color:var(--muted);margin:0 0 14px;">
+        Selectează materialele pe care vrei să fii testat/ă și apasă <strong>Generează testul</strong>.
+      </p>
+
+      {% with toate_materialele=False %}
+<div id="lista-materiale" style="margin-bottom:16px;">
+        <label for="ai-lectie-select" style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Selectează lecția</label>
+        <select id="ai-lectie-select" onchange="actualizeazaMateriale(this.value)"
+                style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:0.875rem;background:var(--card);color:var(--text);margin-bottom:12px;">
+          <option value="">— Alege o lecție —</option>
+          {% for lectie in lectii %}
+            {% with are_materiale=False %}
+            {% for material in lectie.materiale.all %}{% if material.transcriere_text %}{% if forloop.first %}
+          <option value="{{ lectie.id }}">{{ lectie.titlu }}</option>
+            {% endif %}{% endif %}{% endfor %}
+            {% endwith %}
+          {% endfor %}
+        </select>
+
+        <div id="materiale-lectie" style="display:none;">
+          <div style="font-size:0.8rem;font-weight:600;margin-bottom:6px;">Materiale disponibile</div>
+          <div id="materiale-lista"></div>
+        </div>
+
+        <!-- Date materiale ascunse pentru JS -->
+        <div id="materiale-data" style="display:none;">
+          {% for lectie in lectii %}
+            {% for material in lectie.materiale.all %}
+              {% if material.transcriere_text %}
+              <span class="material-data" data-lectie="{{ lectie.id }}" data-id="{{ material.id }}" data-titlu="{{ material.titlu }}"></span>
+              {% endif %}
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endwith %}
+
+      <div id="ai-no-content" style="display:none;padding:12px;background:#FEF3C7;border-radius:8px;font-size:0.85rem;color:#92400E;margin-bottom:14px;">
+        Niciun material nu are conținut text disponibil. Adaugă <strong>transcriere_text</strong> în admin pentru a putea genera teste.
+      </div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+        <div>
+          <label for="ai-nr" style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:5px;">Număr întrebări</label>
+          <select id="ai-nr" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:0.875rem;background:var(--card);color:var(--text);">
+            <option value="5">5 întrebări</option>
+            <option value="10" selected>10 întrebări</option>
+            <option value="15">15 întrebări</option>
+          </select>
+          <div id="ai-nr-mesaj" style="display:none;font-size:0.78rem;color:#854F0B;margin-top:5px;"></div>
+        </div>
+        <div>
+          <label for="ai-dif" style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:5px;">Dificultate</label>
+          <select id="ai-dif" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:0.875rem;background:var(--card);color:var(--text);">
+            <option value="usor">Ușor</option>
+            <option value="mediu" selected>Mediu</option>
+            <option value="dificil">Dificil</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:8px;">Tipuri de întrebări</label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;" id="ai-tipuri-container">
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.875rem;cursor:pointer;padding:6px 12px;border:1px solid var(--border);border-radius:8px;" id="tip-label-grila">
+            <input type="checkbox" id="tip-grila" value="grila" checked style="accent-color:#534AB7;"> Grilă A/B/C/D
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.875rem;cursor:pointer;padding:6px 12px;border:1px solid var(--border);border-radius:8px;" id="tip-label-adevaratfals">
+            <input type="checkbox" id="tip-adevaratfals" value="adevaratfals" checked style="accent-color:#534AB7;"> Adevărat / Fals
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.875rem;cursor:pointer;padding:6px 12px;border:1px solid var(--border);border-radius:8px;" id="tip-label-completare">
+            <input type="checkbox" id="tip-completare" value="completare" checked style="accent-color:#534AB7;"> Completează spațiul
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.875rem;cursor:pointer;padding:6px 12px;border:1px solid var(--border);border-radius:8px;" id="tip-label-deschisa">
+            <input type="checkbox" id="tip-deschisa" value="deschisa" checked style="accent-color:#534AB7;"> Întrebare deschisă
+          </label>
+        </div>
+        <div id="ai-tip-mesaj" style="display:none;font-size:0.78rem;color:#854F0B;margin-top:6px;"></div>
+      </div>
+
+      {% if user.profil_accesibilitate %}
+      <div style="background:#EEEDFE;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:0.82rem;color:#3C3489;display:flex;align-items:center;gap:8px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#534AB7" stroke-width="1.5"/><path d="M12 8v4m0 4h.01" stroke="#534AB7" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Profilul tău de accesibilitate este activ — testul va fi adaptat automat.
+      </div>
+      {% endif %}
+
+      <button type="button" id="btn-genereaza" class="btn btn-primary" style="font-size:0.875rem;" onclick="genereazaTest()">
+        Generează testul
+      </button>
+      <span id="ai-loading" style="display:none;font-size:0.85rem;color:var(--muted);margin-left:12px;">
+        Se generează... (10-20 secunde)
+      </span>
+      <div id="ai-eroare" role="alert" style="display:none;margin-top:10px;padding:10px 14px;background:#FCEBEB;border-radius:8px;font-size:0.85rem;color:#791F1F;"></div>
+    </div>
+
+    <!-- STAREA 2: Testul activ -->
+    <div id="ai-test" style="display:none;padding:20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <span style="font-size:0.9rem;font-weight:600;" id="ai-progres-text">Întrebarea 1 din 10</span>
+        <button type="button" onclick="resetTest()" style="font-size:0.8rem;color:var(--muted);background:none;border:none;cursor:pointer;text-decoration:underline;">
+          ← Configurare nouă
+        </button>
+      </div>
+
+      <div id="ai-intrebare-container"></div>
+
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button type="button" id="btn-verifica" class="btn btn-primary" style="font-size:0.875rem;" onclick="verificaRaspuns()">
+          Verifică răspunsul
+        </button>
+        <button type="button" id="btn-urmatoarea" class="btn" style="font-size:0.875rem;display:none;" onclick="intrebareaUrmatoare()">
+          Următoarea →
+        </button>
+      </div>
+    </div>
+
+    <!-- STAREA 3: Rezultate -->
+    <div id="ai-rezultate" style="display:none;padding:20px;">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px;">
+        <div style="background:var(--bg, #f9f9f9);border-radius:10px;padding:14px;text-align:center;">
+          <div id="rez-scor" style="font-size:1.5rem;font-weight:700;color:#534AB7;">—</div>
+          <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Scor final</div>
+        </div>
+        <div style="background:var(--bg, #f9f9f9);border-radius:10px;padding:14px;text-align:center;">
+          <div id="rez-corecte" style="font-size:1.5rem;font-weight:700;color:#3B6D11;">—</div>
+          <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Corecte</div>
+        </div>
+        <div style="background:var(--bg, #f9f9f9);border-radius:10px;padding:14px;text-align:center;">
+          <div id="rez-total" style="font-size:1.5rem;font-weight:700;color:var(--text);">—</div>
+          <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Total</div>
+        </div>
+      </div>
+      <div style="margin-bottom:16px;">
+        <div style="font-size:0.8rem;color:var(--muted);margin-bottom:6px;">Progres</div>
+        <div style="height:8px;border-radius:999px;background:var(--border);">
+          <div id="rez-bara" style="height:8px;border-radius:999px;background:#534AB7;width:0%;transition:width .6s;"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="btn btn-primary" style="font-size:0.875rem;" onclick="resetTest()">
+          Încearcă din nou
+        </button>
+        <button type="button" class="btn" style="font-size:0.875rem;" onclick="resetConfig()">
+          Test nou
+        </button>
+      </div>
+    </div>
+{% if rezultate_teste %}
+<div style="padding:0 20px 20px;">
+  <button type="button" aria-expanded="false" aria-controls="istoric-body" onclick="const b=document.getElementById('istoric-body');const ascuns=b.style.display==='none';b.style.display=ascuns?'flex':'none';this.textContent=ascuns?'▲ Ascunde istoricul':'▼ Istoric teste ({{ rezultate_teste|length }})'; this.setAttribute('aria-expanded', ascuns ? 'true' : 'false');"
+    style="font-size:0.82rem; font-weight:600; color:var(--muted); background:none; border:none; cursor:pointer; padding:0; text-transform:uppercase; letter-spacing:0.06em;">
+    ▼ Istoric teste ({{ rezultate_teste|length }})
+  </button>
+  <div id="istoric-body" style="display:none; flex-direction:column; gap:6px; margin-top:10px;">
+    {% for r in rezultate_teste %}
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--bg); border-radius:8px; font-size:0.85rem;">
+      <span style="color:var(--muted);">{{ r.creat_la|date:"d M Y, H:i" }}</span>
+      <span style="color:var(--muted);">{{ r.corecte }}/{{ r.total_intrebari }} corecte</span>
+      <span style="font-weight:700; color:{% if r.scor >= 50 %}#16a34a{% else %}#dc2626{% endif %};">{{ r.scor }}%</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+  </div>
+</div>
+{% endif %}
+<!-- END SECTIUNE TEST AI -->
+
+{% if intrebari_student %}
+<div class="sectiune-curs" style="margin-top:8px;">
+  <button type="button" class="sectiune-header" tabindex="0" onclick="toggleSectiune(this)" aria-expanded="false">
+    <div class="sectiune-icon" style="background:#F0FDF4;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+        <path d="M8 12h8M8 8h5M5 3h14a2 2 0 012 2v11a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2z"
+              stroke="#166534" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div style="flex:1;">
+      <span class="sectiune-titlu">Întrebările mele</span>
+<span class="sectiune-sub">{{ intrebari_student|length }} întrebar{% if intrebari_student|length == 1 %}e{% else %}i{% endif %}
+  
+</span>    </div>
+    <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+  <div class="sectiune-body">
+    {% for intrebare in intrebari_student %}
+    <div style="padding:14px 18px; border-bottom:{% if not forloop.last %}1px solid var(--border){% else %}none{% endif %};">
+      <div style="display:flex; align-items:flex-start; gap:10px; margin-bottom:8px;">
+        <div style="width:28px; height:28px; border-radius:50%; background:#FAEEDA; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:0.75rem; font-weight:700; color:#854F0B;">Tu</div>
+        <div style="flex:1;">
+          <p style="font-size:0.875rem; font-weight:600; margin:0 0 2px;">{{ intrebare.text }}</p>
+          <p style="font-size:0.72rem; color:var(--muted); margin:0;">
+            {{ intrebare.lectie.titlu }} · {{ intrebare.creat_la|date:"d M Y, H:i" }}
+            {% if intrebare.rezolvata %}
+            <span style="color:#166534; font-weight:600; margin-left:6px;">✓ Rezolvată</span>
+            {% endif %}
+          </p>
+        </div>
+      </div>
+      {% for raspuns in intrebare.raspunsuri.all %}
+      <div style="margin-left:38px; padding:10px 14px; background:var(--bg); border-radius:10px; border-left:3px solid #f59e0b;">
+        <p style="font-size:0.78rem; font-weight:600; color:#854F0B; margin:0 0 4px;">
+          Prof. {{ raspuns.profesor.get_full_name }}
+        </p>
+        <p style="font-size:0.875rem; margin:0 0 4px; line-height:1.5;">{{ raspuns.text }}</p>
+        <p style="font-size:0.72rem; color:var(--muted); margin:0;">{{ raspuns.creat_la|date:"d M Y, H:i" }}</p>
+      </div>
+      {% empty %}
+      <div style="margin-left:38px; padding:8px 12px; background:var(--bg); border-radius:8px;">
+        <p style="font-size:0.8rem; color:var(--muted); margin:0; font-style:italic;">Fără răspuns încă.</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<style>
+.sectiune-curs{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.sectiune-header{width:100%;display:flex;align-items:center;gap:12px;padding:14px 18px;background:none;border:none;cursor:pointer;text-align:left;transition:background .15s;}
+.sectiune-header:hover{background:var(--bg);}
+.sectiune-header:focus-visible{outline:3px solid #2563eb;outline-offset:3px;background:var(--bg);}
+.sectiune-icon{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sectiune-titlu{font-size:1rem;font-weight:700;color:var(--text);display:block;}
+.sectiune-sub{font-size:0.82rem;color:var(--muted);display:block;margin-top:2px;}
+.badge-nou{background:#FAEEDA;color:#854F0B;font-size:0.7rem;font-weight:700;padding:3px 9px;border-radius:999px;flex-shrink:0;}
+.chevron{color:var(--muted);transition:transform .2s;flex-shrink:0;}
+.sectiune-header[aria-expanded="true"] .chevron{transform:rotate(180deg);}
+.sectiune-body{border-top:1px solid var(--border);display:none;}
+.sectiune-body.open{display:block;}
+</style>
+
+<script>
+function toggleSectiune(btn) {
+  const body = btn.nextElementSibling;
+  if (!body) return;
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  btn.setAttribute('aria-expanded', !isOpen ? 'true' : 'false');
+}
+
+function activeazaHeadereSectiuniKeyboard() {
+  document.querySelectorAll('.sectiune-header').forEach((header, index) => {
+    // Butoanele sunt focusabile implicit, dar tabindex=0 forțează ordinea corectă
+    // chiar dacă CSS-ul sau browserul sare peste unele controale.
+    if (!header.hasAttribute('tabindex')) {
+      header.setAttribute('tabindex', '0');
+    }
+
+    const body = header.nextElementSibling;
+    if (body && !header.hasAttribute('aria-controls')) {
+      if (!body.id) {
+        body.id = 'sectiune-curs-body-' + index;
+      }
+      header.setAttribute('aria-controls', body.id);
+    }
+
+    if (!header.hasAttribute('aria-label')) {
+      const titlu = header.querySelector('.sectiune-titlu, [style*="font-weight:600"]');
+      const textTitlu = titlu ? titlu.textContent.trim() : 'secțiunea';
+      header.setAttribute('aria-label', 'Deschide sau închide ' + textTitlu);
+    }
+
+    header.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        header.click();
+      }
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', activeazaHeadereSectiuniKeyboard);
+
+document.addEventListener('DOMContentLoaded', () => {
+  {% for anunt in anunturi %}
+  {% if anunt.este_nou %}
+  fetch("{% url 'anunt_citit' curs.id anunt.id %}", {
+    method: 'POST',
+    headers: {'X-CSRFToken': '{{ csrf_token }}'}
+  }).then(() => {
+    const badge = document.getElementById('badge-{{ anunt.id }}');
+    setTimeout(() => { if (badge) badge.style.opacity = '0.4'; }, 3000);
+  });
+  {% endif %}
+  {% endfor %}
+});
+window._currentLectieId = {{ lectii.first.id|default:"null" }};
+window._currentLectieTitlu = "{{ lectii.first.titlu|default:'' }}";
+window._csrf = '{{ csrf_token }}';
+document.addEventListener('DOMContentLoaded', () => {
+  const fab = document.getElementById('fab-intrebare');
+  if (fab) fab.style.display = 'flex';
+});
+
+
+// ===== TEST AI =====
+let intrebariTest = [];
+let indexCurent = 0;
+let corecte = 0;
+let raspunsSelectat = null;
+
+function toggleTestAI(btn) {
+  const body = document.getElementById('body-test-ai');
+  const arrow = document.getElementById('arrow-test-ai');
+  if (!body) return;
+  const deschis = body.style.display !== 'none';
+  body.style.display = deschis ? 'none' : 'block';
+  if (arrow) arrow.style.transform = deschis ? '' : 'rotate(180deg)';
+  if (btn) btn.setAttribute('aria-expanded', deschis ? 'false' : 'true');
+}
+
+function actualizeazaMateriale(lectieId) {
+  const container = document.getElementById('materiale-lista');
+  const wrapper = document.getElementById('materiale-lectie');
+  container.innerHTML = '';
+  if (!lectieId) { wrapper.style.display = 'none'; return; }
+  
+  const toate = document.querySelectorAll('.material-data');
+  let gasite = 0;
+  toate.forEach(el => {
+    if (el.dataset.lectie === lectieId) {
+      const label = document.createElement('label');
+      label.style.cssText = 'display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.875rem;';
+      label.innerHTML = '<input type="checkbox" class="material-checkbox-item" value="' + el.dataset.id + '" checked style="accent-color:#534AB7;flex-shrink:0;">'
+        + '<span style="font-weight:500;">' + el.dataset.titlu + '</span>';
+      container.appendChild(label);
+      gasite++;
+    }
+  });
+  wrapper.style.display = gasite > 0 ? 'block' : 'none';
+}
+
+function genereazaTest() {
+  const ids = Array.from(document.querySelectorAll('.material-checkbox-item:checked')).map(cb => cb.value);
+  if (ids.length === 0) {
+    document.getElementById('ai-eroare').style.display = 'block';
+    document.getElementById('ai-eroare').textContent = 'Selectează cel puțin un material.';
+    return;
+  }
+  document.getElementById('ai-eroare').style.display = 'none';
+  document.getElementById('btn-genereaza').disabled = true;
+  document.getElementById('ai-loading').style.display = 'inline';
+
+  fetch("{% url 'test_ai_genereaza' curs.id %}", {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({
+      material_ids: ids,
+      nr_intrebari: document.getElementById('ai-nr').value,
+      dificultate: document.getElementById('ai-dif').value,
+      tipuri_selectate: Array.from(document.querySelectorAll('#ai-tipuri-container input:checked')).map(cb => cb.value),
+    }),
+  })
+  .then(r => r.json())
+  .then(data => {
+    document.getElementById('btn-genereaza').disabled = false;
+    document.getElementById('ai-loading').style.display = 'none';
+    if (data.error) {
+      document.getElementById('ai-eroare').style.display = 'block';
+      document.getElementById('ai-eroare').textContent = data.error;
+      return;
+    }
+    intrebariTest = data.intrebari;
+    indexCurent = 0;
+    corecte = 0;
+    document.getElementById('ai-config').style.display = 'none';
+    document.getElementById('ai-test').style.display = 'block';
+    afiseazaIntrebare();
+  })
+  .catch(() => {
+    document.getElementById('btn-genereaza').disabled = false;
+    document.getElementById('ai-loading').style.display = 'none';
+    document.getElementById('ai-eroare').style.display = 'block';
+    document.getElementById('ai-eroare').textContent = 'Eroare de rețea. Încearcă din nou.';
+  });
+}
+
+function afiseazaIntrebare() {
+  const q = intrebariTest[indexCurent];
+  raspunsSelectat = null;
+  document.getElementById('btn-verifica').style.display = 'inline-block';
+  document.getElementById('btn-urmatoarea').style.display = 'none';
+  document.getElementById('ai-progres-text').textContent =
+    'Întrebarea ' + (indexCurent + 1) + ' din ' + intrebariTest.length;
+
+  let html = '<div style="border:1px solid var(--border);border-radius:10px;padding:16px;">';
+  html += '<div style="font-size:0.75rem;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em;">' + tipLabel(q.tip) + '</div>';
+  html += '<p style="font-weight:600;font-size:0.95rem;margin:0 0 14px;line-height:1.5;">' + q.intrebare + '</p>';
+
+  if (q.tip === 'completare') {
+    html += '<label for="raspuns-completare" style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Răspunsul tău</label><input type="text" id="raspuns-completare" placeholder="Scrie răspunsul tău..." autocomplete="off" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--card);color:var(--text);box-sizing:border-box;">';
+  } else if (q.tip === 'deschisa') {
+    html += '<label for="raspuns-deschis" style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:6px;">Răspunsul tău</label><textarea id="raspuns-deschis" rows="3" placeholder="Scrie răspunsul tău..." style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--card);color:var(--text);resize:vertical;box-sizing:border-box;font-family:inherit;"></textarea>';
+  } else if (q.variante) {
+    Object.entries(q.variante).forEach(([k, v]) => {
+      html += '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:0.875rem;margin-bottom:6px;border:1px solid var(--border);" id="opt-' + k + '">';
+      html += '<input type="radio" name="raspuns-radio" value="' + k + '" style="accent-color:#534AB7;" onchange="raspunsSelectat=\'' + k + '\'">';
+      html += '<span><strong>' + k + '.</strong> ' + v + '</span></label>';
+    });
+  }
+
+  if (q.hint) {
+    const profil = {{ user.profil_accesibilitate|default:"[]"|safe }};
+    const hintVizibil = profil.includes('dificultati_cognitive');
+    html += '<div style="margin-top:12px;">';
+    if (hintVizibil) {
+      html += '<div style="font-size:0.8rem;color:var(--muted);font-style:italic;">💡 ' + q.hint + '</div>';
+    } else {
+      html += '<button type="button" onclick="this.nextElementSibling.style.display=\'block\';this.style.display=\'none\';" '
+            + 'style="font-size:0.78rem;color:#534AB7;background:none;border:none;cursor:pointer;padding:0;text-decoration:underline;">'
+            + 'Arată hint</button>';
+      html += '<div style="display:none;font-size:0.8rem;color:var(--muted);font-style:italic;margin-top:4px;">💡 ' + q.hint + '</div>';
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+  document.getElementById('ai-intrebare-container').innerHTML = html;
+}
+
+function tipLabel(tip) {
+  return { grila: 'Grilă A/B/C/D', adevaratfals: 'Adevărat / Fals', completare: 'Completează spațiul', deschisa: 'Întrebare deschisă' }[tip] || tip;
+}
+
+function verificaRaspuns() {
+  const q = intrebariTest[indexCurent];
+  let corect = false;
+
+  if (q.tip === 'completare') {
+    const val = (document.getElementById('raspuns-completare')?.value || '').trim().toLowerCase();
+    corect = val === q.raspuns_corect.toLowerCase();
+  } else if (q.tip === 'deschisa') {
+    corect = true; // deschise se marchează automat ca "verificat"
+  } else {
+    if (!raspunsSelectat) {
+      alert('Selectează un răspuns mai întâi.');
+      return;
+    }
+    corect = raspunsSelectat === q.raspuns_corect;
+    // Colorează opțiunile
+    Object.keys(q.variante).forEach(k => {
+      const el = document.getElementById('opt-' + k);
+      if (!el) return;
+      if (k === q.raspuns_corect) el.style.background = '#EAF3DE';
+      else if (k === raspunsSelectat && !corect) el.style.background = '#FCEBEB';
+    });
+  }
+
+  if (corect) corecte++;
+
+  // Afișează feedback
+  const container = document.getElementById('ai-intrebare-container');
+  const feedback = document.createElement('div');
+  feedback.style.cssText = 'margin-top:12px;padding:10px 14px;border-radius:8px;font-size:0.85rem;';
+  feedback.setAttribute('role', 'status');
+  feedback.setAttribute('aria-live', 'polite');
+  if (q.tip === 'deschisa') {
+    feedback.style.background = '#EAF3DE';
+    feedback.innerHTML = '✓ Răspuns înregistrat. Răspuns model: <strong>' + q.raspuns_corect + '</strong>';
+  } else if (corect) {
+    feedback.style.background = '#EAF3DE';
+    feedback.style.color = '#27500A';
+    feedback.innerHTML = '✓ Corect!';
+  } else {
+    feedback.style.background = '#FCEBEB';
+    feedback.style.color = '#791F1F';
+    feedback.innerHTML = '✗ Greșit. Răspuns corect: <strong>' + q.raspuns_corect + '</strong>';
+  }
+  container.appendChild(feedback);
+
+  document.getElementById('btn-verifica').style.display = 'none';
+  document.getElementById('btn-urmatoarea').style.display = 'inline-block';
+  document.getElementById('btn-urmatoarea').textContent =
+    indexCurent < intrebariTest.length - 1 ? 'Următoarea →' : 'Vezi rezultatele';
+}
+
+function intrebareaUrmatoare() {
+  indexCurent++;
+  if (indexCurent < intrebariTest.length) {
+    afiseazaIntrebare();
+  } else {
+    afiseazaRezultate();
+  }
+}
+
+function afiseazaRezultate() {
+  document.getElementById('ai-test').style.display = 'none';
+  document.getElementById('ai-rezultate').style.display = 'block';
+  const total = intrebariTest.length;
+  const procent = Math.round((corecte / total) * 100);
+  document.getElementById('rez-scor').textContent = procent + '%';
+  document.getElementById('rez-corecte').textContent = corecte + ' / ' + total;
+  document.getElementById('rez-total').textContent = total;
+  setTimeout(() => { document.getElementById('rez-bara').style.width = procent + '%'; }, 100);
+  fetch("{% url 'salveaza_rezultat_test' %}", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": "{{ csrf_token }}" },
+    body: JSON.stringify({
+      curs_id: {{ curs.id }},
+      scor: procent,
+      total: total,
+      corecte: corecte,
+      dificultate: document.getElementById('ai-dif')?.value || "mediu"
+    })
+  });
+}
+
+function resetTest() {
+  document.getElementById('ai-rezultate').style.display = 'none';
+  document.getElementById('ai-test').style.display = 'none';
+  document.getElementById('ai-config').style.display = 'block';
+}
+
+function resetConfig() {
+  document.getElementById('ai-rezultate').style.display = 'none';
+  document.getElementById('ai-test').style.display = 'none';
+  document.getElementById('ai-config').style.display = 'block';
+}
+
+// Verifică dacă există materiale cu conținut
+window.addEventListener('DOMContentLoaded', () => {
+  const checkboxes = document.querySelectorAll('.material-data');
+  if (checkboxes.length === 0) {
+    document.getElementById('ai-no-content').style.display = 'block';
+    document.getElementById('btn-genereaza').disabled = true;
+  }
+
+  // Adaptări UI bazate pe profil accesibilitate
+  const profil = {{ user.profil_accesibilitate|default:"[]"|safe }};
+
+  if (profil.includes('adhd')) {
+    // Blochează numărul la 5
+    const selNr = document.getElementById('ai-nr');
+    selNr.value = '5';
+    selNr.disabled = true;
+    document.getElementById('ai-nr-mesaj').style.display = 'block';
+    document.getElementById('ai-nr-mesaj').textContent = 'ℹ Limitat la 5 întrebări pentru ADHD — sesiuni mai scurte ajută concentrarea.';
+    // Debifează completare și deschisă
+    document.getElementById('tip-completare').checked = false;
+    document.getElementById('tip-completare').disabled = true;
+    document.getElementById('tip-deschisa').checked = false;
+    document.getElementById('tip-deschisa').disabled = true;
+    document.getElementById('ai-tip-mesaj').style.display = 'block';
+    document.getElementById('ai-tip-mesaj').textContent = 'ℹ Tipurile "Completează" și "Deschisă" sunt dezactivate pentru ADHD.';
+  }
+
+  if (profil.includes('dislexie')) {
+    // Dezactivează completare
+    document.getElementById('tip-completare').checked = false;
+    document.getElementById('tip-completare').disabled = true;
+    document.getElementById('ai-tip-mesaj').style.display = 'block';
+    document.getElementById('ai-tip-mesaj').textContent = 'ℹ "Completează spațiul" e dezactivat pentru profil Dislexie.';
+  }
+});
+
+</script>
+
+
+
+<script>
+function deschideSectiuneDupaHash() {
+  const hash = (window.location.hash || '').replace('#', '').trim();
+  if (!hash) return;
+
+  const alias = {
+    teme: 'assignments',
+    assignment: 'assignments',
+    assignments: 'assignments',
+    teste: 'teste',
+    test: 'teste',
+    intrebari: 'intrebari',
+    intrebare: 'intrebari',
+    anunturi: 'anunturi',
+    anunt: 'anunturi',
+    ai: 'sectiune-test-ai',
+    test_ai: 'sectiune-test-ai'
+  };
+
+  const id = alias[hash] || hash;
+  const sectiune = document.getElementById(id);
+  if (!sectiune) return;
+
+  const header = sectiune.querySelector('.sectiune-header');
+  const body = header ? header.nextElementSibling : null;
+
+  if (header && body) {
+    if (id === 'sectiune-test-ai' && body.id === 'body-test-ai') {
+      if (body.style.display === 'none' || !body.style.display) {
+        toggleTestAI(header);
+      }
+    } else if (!body.classList.contains('open')) {
+      body.classList.add('open');
+      header.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  setTimeout(() => {
+    sectiune.scrollIntoView({
+      behavior: document.body.classList.contains('reduce-motion') ? 'auto' : 'smooth',
+      block: 'start'
+    });
+    if (header) header.focus({ preventScroll: true });
+  }, 120);
+}
+
+document.addEventListener('DOMContentLoaded', deschideSectiuneDupaHash);
+window.addEventListener('hashchange', deschideSectiuneDupaHash);
+</script>
+
+<div id="modal-preda" role="dialog" aria-modal="true" aria-labelledby="modal-preda-titlu" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.4);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:24px;width:380px;max-width:92vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.15);">
+    <h3 id="modal-preda-titlu" style="margin:0 0 16px;font-size:1rem;"></h3>
+    <label for="preda-fisier" style="display:block;font-size:0.82rem;color:var(--muted);margin-bottom:6px;">Fișier (PDF, DOCX, ZIP)*</label>
+    <input type="file" id="preda-fisier" accept=".pdf,.docx,.doc,.zip,.txt"
+           style="width:100%;padding:8px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+    <label for="preda-comentariu" style="display:block;font-size:0.82rem;color:var(--muted);margin:12px 0 6px;">Comentariu (opțional)</label>
+    <textarea id="preda-comentariu" rows="3" placeholder="Mesaj pentru profesor..."
+              style="width:100%;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:0.875rem;resize:vertical;font-family:inherit;color:var(--text);background:var(--bg);"></textarea>
+    <p id="preda-eroare" role="alert" style="display:none;color:#dc2626;font-size:0.8rem;margin:8px 0 0;"></p>
+    <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end;">
+      <button type="button" onclick="inchideModalPreda()" class="btn" style="padding:8px 16px;">Anulează</button>
+      <button type="button" onclick="trimiteSubmisie()" class="btn btn-primary" id="preda-btn-submit" style="padding:8px 16px;">Trimite</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let _predaAssignmentId = null;
+const modalPreda = document.getElementById('modal-preda');
+
+function deschideModalPreda(id, titlu) {
+  _predaAssignmentId = id;
+  document.getElementById('modal-preda-titlu').textContent = '📎 Predă: ' + titlu;
+  document.getElementById('preda-fisier').value = '';
+  document.getElementById('preda-comentariu').value = '';
+  document.getElementById('preda-eroare').style.display = 'none';
+  modalPreda.style.display = 'flex';
+  setTimeout(() => document.getElementById('preda-fisier')?.focus(), 50);
+}
+
+function inchideModalPreda() {
+  modalPreda.style.display = 'none';
+  _predaAssignmentId = null;
+}
+
+function trimiteSubmisie() {
+  const fisier = document.getElementById('preda-fisier').files[0];
+  const eroare = document.getElementById('preda-eroare');
+  if (!fisier) { eroare.textContent = 'Selectează un fișier.'; eroare.style.display = 'block'; return; }
+  const btn = document.getElementById('preda-btn-submit');
+  btn.disabled = true; btn.textContent = 'Se trimite...';
+  const fd = new FormData();
+  fd.append('fisier', fisier);
+  fd.append('comentariu', document.getElementById('preda-comentariu').value);
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('/assignment/' + _predaAssignmentId + '/preda/', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(d => {
+      if (d.ok) { inchideModalPreda(); location.reload(); }
+      else { eroare.textContent = d.error || 'Eroare.'; eroare.style.display = 'block'; btn.disabled = false; btn.textContent = 'Trimite'; }
+    })
+    .catch(() => { eroare.textContent = 'Eroare de rețea.'; eroare.style.display = 'block'; btn.disabled = false; btn.textContent = 'Trimite'; });
+}
+
+if (modalPreda) {
+  modalPreda.addEventListener('click', e => { if (e.target === modalPreda) inchideModalPreda(); });
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    const modal = document.getElementById('modal-preda');
+    if (modal && modal.style.display === 'flex') inchideModalPreda();
+    const enunt = document.getElementById('modal-enunt');
+    if (enunt && enunt.style.display === 'flex') inchideEnunt();
+  }
+});
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+</script>
+
+<div id="modal-enunt" role="dialog" aria-modal="true" aria-labelledby="enunt-titlu" style="display:none; position:fixed; inset:0; z-index:10001; background:rgba(0,0,0,0.5); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; width:900px; max-width:94vw; height:86vh; display:flex; flex-direction:column; border:1px solid var(--border); overflow:hidden;">
+    <div style="padding:14px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <h3 id="enunt-titlu" style="margin:0; font-size:1rem; font-weight:700;">Enunț</h3>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button type="button" onclick="enuntTTS()" id="enunt-btn-tts" class="btn" style="font-size:0.75rem; padding:4px 12px;" aria-pressed="false">Ascultă</button>
+        <button type="button" onclick="enuntFont(-1)" class="btn" style="font-size:0.75rem; padding:4px 10px;" aria-label="Micșorează fontul">A−</button>
+        <span id="enunt-zoom-label" style="min-width:46px; text-align:center; font-size:0.75rem; color:var(--muted); font-weight:700;">100%</span>
+        <button type="button" onclick="enuntFont(1)" class="btn" style="font-size:0.75rem; padding:4px 10px;" aria-label="Mărește fontul">A+</button>
+        <button type="button" onclick="enuntReset()" class="btn" style="font-size:0.75rem; padding:4px 10px;" aria-label="Resetează afișarea">Reset</button>
+        <button type="button" onclick="enuntContrast()" id="enunt-btn-hc" class="btn" style="font-size:0.75rem; padding:4px 10px; min-width:32px;" aria-pressed="false" aria-label="Contrast ridicat">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" onclick="enuntRuler()" id="enunt-btn-ruler" class="btn" style="font-size:0.75rem; padding:4px 10px; min-width:32px;" aria-pressed="false" aria-label="Linie de focus">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"/></svg>
+        </button>
+        <button type="button" onclick="inchideEnunt()" style="background:none; border:none; cursor:pointer; font-size:1.2rem; color:var(--muted); margin-left:4px;" aria-label="Închide">✕</button>
+      </div>
+    </div>
+    <div id="enunt-continut" class="enunt-continut">
+      <p style="color:var(--muted); text-align:center;">Se încarcă...</p>
+    </div>
+  </div>
+</div>
+
+<div id="enunt-ruler" style="display:none; position:fixed; left:0; right:0; height:48px; background:rgba(245,158,11,0.15); border-top:2px solid rgba(245,158,11,0.35); border-bottom:2px solid rgba(245,158,11,0.35); pointer-events:none; z-index:10002;"></div>
+
+<script>
+const ENUNT = {
+  url: '',
+  type: '',
+  pdf: null,
+  pdfScale: 1.15,
+  fontSize: 18,
+  text: '',
+  ttsActiv: false,
+  hcActiv: false,
+  rulerActiv: false,
+  renderToken: 0
+};
+
+function enuntClamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function enuntSetZoomLabel() {
+  const label = document.getElementById('enunt-zoom-label');
+  if (!label) return;
+
+  if (ENUNT.type === 'pdf') {
+    label.textContent = Math.round((ENUNT.pdfScale / 1.15) * 100) + '%';
+  } else {
+    label.textContent = Math.round((ENUNT.fontSize / 18) * 100) + '%';
+  }
+}
+
+function enuntResetState() {
+  ENUNT.pdf = null;
+  ENUNT.pdfScale = 1.15;
+  ENUNT.fontSize = 18;
+  ENUNT.text = '';
+  ENUNT.hcActiv = false;
+  ENUNT.rulerActiv = false;
+  ENUNT.renderToken++;
+
+  window.speechSynthesis.cancel();
+  ENUNT.ttsActiv = false;
+
+  const tts = document.getElementById('enunt-btn-tts');
+  if (tts) {
+    tts.textContent = 'Ascultă';
+    tts.setAttribute('aria-pressed', 'false');
+  }
+
+  const hc = document.getElementById('enunt-btn-hc');
+  if (hc) {
+    hc.classList.remove('activ');
+    hc.setAttribute('aria-pressed', 'false');
+  }
+
+  const rulerBtn = document.getElementById('enunt-btn-ruler');
+  if (rulerBtn) {
+    rulerBtn.classList.remove('activ');
+    rulerBtn.setAttribute('aria-pressed', 'false');
+  }
+
+  const ruler = document.getElementById('enunt-ruler');
+  if (ruler) ruler.style.display = 'none';
+
+  const cont = document.getElementById('enunt-continut');
+  if (cont) {
+    cont.classList.remove('enunt-hc');
+    cont.style.fontSize = '';
+  }
+
+  enuntSetZoomLabel();
+}
+
+function veziEnunt(url, titlu) {
+  const cont = document.getElementById('enunt-continut');
+  document.getElementById('enunt-titlu').textContent = titlu;
+  document.getElementById('modal-enunt').style.display = 'flex';
+
+  enuntResetState();
+  ENUNT.url = url;
+  ENUNT.type = url.split('?')[0].split('.').pop().toLowerCase();
+  cont.innerHTML = '<p style="color:var(--muted); text-align:center;">Se încarcă...</p>';
+
+  if (ENUNT.type === 'pdf' && window.pdfjsLib) {
+    cont.innerHTML = '<div id="enunt-pdf-pages" class="enunt-pdf-pages"></div>';
+    const token = ENUNT.renderToken;
+
+    pdfjsLib.getDocument(url).promise.then(pdf => {
+      if (token !== ENUNT.renderToken) return;
+      ENUNT.pdf = pdf;
+      enuntExtrageTextPdf(pdf);
+      enuntRandeazaPdf();
+      enuntSetZoomLabel();
+    }).catch(() => {
+      cont.innerHTML = '<p style="color:#dc2626; text-align:center;">Nu s-a putut încărca PDF-ul.</p>';
+    });
+
+    return;
+  }
+
+  if ((ENUNT.type === 'docx' || ENUNT.type === 'doc') && window.mammoth) {
+    fetch(url)
+      .then(r => r.arrayBuffer())
+      .then(buf => mammoth.convertToHtml({ arrayBuffer: buf }))
+      .then(res => {
+        cont.innerHTML = '<div id="enunt-docx" class="enunt-docx">' + (res.value || '<p>Document gol.</p>') + '</div>';
+        ENUNT.text = cont.innerText || '';
+        enuntAplicaFontDocx();
+        enuntSetZoomLabel();
+      })
+      .catch(() => {
+        cont.innerHTML = '<p style="color:#dc2626; text-align:center;">Nu s-a putut încărca documentul.</p>';
+      });
+
+    return;
+  }
+
+  cont.innerHTML = '<p style="text-align:center; color:var(--muted);">Acest tip de fișier nu poate fi previzualizat. <a href="' + url + '" download style="color:var(--primary);">Descarcă-l</a> pentru a-l vedea.</p>';
+}
+
+function enuntExtrageTextPdf(pdf) {
+  ENUNT.text = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    pdf.getPage(i).then(page => {
+      page.getTextContent().then(tc => {
+        ENUNT.text += ' ' + tc.items.map(it => it.str).join(' ');
+      });
+    });
+  }
+}
+
+async function enuntRandeazaPdf() {
+  const pdf = ENUNT.pdf;
+  const wrap = document.getElementById('enunt-pdf-pages');
+  if (!pdf || !wrap) return;
+
+  const token = ++ENUNT.renderToken;
+  wrap.innerHTML = '';
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    if (token !== ENUNT.renderToken) return;
+
+    const page = await pdf.getPage(i);
+    const vp = page.getViewport({ scale: ENUNT.pdfScale });
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = Math.floor(vp.width);
+    canvas.height = Math.floor(vp.height);
+    canvas.style.width = Math.floor(vp.width) + 'px';
+    canvas.style.height = Math.floor(vp.height) + 'px';
+    canvas.style.display = 'block';
+    canvas.style.margin = '0 auto 16px';
+    canvas.style.maxWidth = 'none';
+    canvas.style.boxShadow = '0 2px 10px rgba(0,0,0,.10)';
+    canvas.style.background = '#fff';
+
+    wrap.appendChild(canvas);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  }
+}
+
+function enuntAplicaFontDocx() {
+  const el = document.getElementById('enunt-docx');
+  if (!el) return;
+  el.style.fontSize = ENUNT.fontSize + 'px';
+  el.style.lineHeight = '1.75';
+}
+
+function enuntFont(delta) {
+  if (ENUNT.type === 'pdf' && ENUNT.pdf) {
+    ENUNT.pdfScale = enuntClamp(ENUNT.pdfScale + delta * 0.15, 0.75, 2.25);
+    enuntSetZoomLabel();
+    enuntRandeazaPdf();
+    return;
+  }
+
+  ENUNT.fontSize = enuntClamp(ENUNT.fontSize + delta * 2, 14, 30);
+  enuntAplicaFontDocx();
+  enuntSetZoomLabel();
+}
+
+function enuntReset() {
+  if (ENUNT.type === 'pdf' && ENUNT.pdf) {
+    ENUNT.pdfScale = 1.15;
+    enuntRandeazaPdf();
+  } else {
+    ENUNT.fontSize = 18;
+    enuntAplicaFontDocx();
+  }
+  enuntSetZoomLabel();
+}
+
+function enuntTTS() {
+  const btn = document.getElementById('enunt-btn-tts');
+
+  if (ENUNT.ttsActiv) {
+    window.speechSynthesis.cancel();
+    ENUNT.ttsActiv = false;
+    if (btn) {
+      btn.textContent = 'Ascultă';
+      btn.setAttribute('aria-pressed', 'false');
+    }
+    return;
+  }
+
+  const cont = document.getElementById('enunt-continut');
+  const text = (ENUNT.text && ENUNT.text.trim()) ? ENUNT.text : (cont.innerText || '');
+  if (!text.trim()) return;
+
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ro-RO';
+  u.rate = 0.9;
+  u.onend = () => {
+    ENUNT.ttsActiv = false;
+    if (btn) {
+      btn.textContent = 'Ascultă';
+      btn.setAttribute('aria-pressed', 'false');
+    }
+  };
+
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+  ENUNT.ttsActiv = true;
+
+  if (btn) {
+    btn.textContent = 'Oprește';
+    btn.setAttribute('aria-pressed', 'true');
+  }
+}
+
+function enuntContrast() {
+  ENUNT.hcActiv = !ENUNT.hcActiv;
+  document.getElementById('enunt-continut').classList.toggle('enunt-hc', ENUNT.hcActiv);
+
+  const b = document.getElementById('enunt-btn-hc');
+  if (b) {
+    b.classList.toggle('activ', ENUNT.hcActiv);
+    b.setAttribute('aria-pressed', String(ENUNT.hcActiv));
+  }
+}
+
+function enuntRuler() {
+  ENUNT.rulerActiv = !ENUNT.rulerActiv;
+
+  const r = document.getElementById('enunt-ruler');
+  if (r) r.style.display = ENUNT.rulerActiv ? 'block' : 'none';
+
+  const b = document.getElementById('enunt-btn-ruler');
+  if (b) {
+    b.classList.toggle('activ', ENUNT.rulerActiv);
+    b.setAttribute('aria-pressed', String(ENUNT.rulerActiv));
+  }
+}
+
+function inchideEnunt() {
+  document.getElementById('modal-enunt').style.display = 'none';
+  window.speechSynthesis.cancel();
+  enuntResetState();
+}
+
+const modalEnunt = document.getElementById('modal-enunt');
+if (modalEnunt) {
+  modalEnunt.addEventListener('click', function(e) {
+    if (e.target === this) inchideEnunt();
+  });
+}
+
+document.addEventListener('mousemove', e => {
+  if (!ENUNT.rulerActiv) return;
+  const r = document.getElementById('enunt-ruler');
+  if (r) r.style.top = (e.clientY - 24) + 'px';
+});
+</script>
+
+<style>
+.enunt-continut {
+  flex: 1;
+  overflow: auto;
+  padding: 22px;
+  background: var(--bg);
+}
+
+.enunt-docx {
+  max-width: 780px;
+  margin: 0 auto;
+  background: #fff;
+  padding: 36px 46px;
+  border-radius: 10px;
+  line-height: 1.75;
+  color: #111827;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.enunt-docx p {
+  margin: 0 0 12px;
+}
+
+.enunt-docx h1,
+.enunt-docx h2,
+.enunt-docx h3 {
+  margin: 18px 0 10px;
+  line-height: 1.3;
+}
+
+.enunt-pdf-pages {
+  width: max-content;
+  min-width: 100%;
+  margin: 0 auto;
+}
+
+.enunt-hc {
+  background: #000 !important;
+}
+
+.enunt-hc canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.enunt-hc .enunt-docx {
+  background: #000 !important;
+  color: #fff !important;
+  border: 1px solid #fff;
+}
+
+.enunt-hc .enunt-docx,
+.enunt-hc .enunt-docx p,
+.enunt-hc .enunt-docx span,
+.enunt-hc .enunt-docx h1,
+.enunt-hc .enunt-docx h2,
+.enunt-hc .enunt-docx h3,
+.enunt-hc .enunt-docx li,
+.enunt-hc .enunt-docx td,
+.enunt-hc .enunt-docx th,
+.enunt-hc .enunt-docx strong,
+.enunt-hc .enunt-docx b {
+  color: #fff !important;
+}
+
+#modal-enunt .btn.activ,
+#modal-enunt .btn[aria-pressed="true"] {
+  background: #f59e0b !important;
+  color: #111 !important;
+  border-color: #f59e0b !important;
+  font-weight: 700;
+}
+</style>
+
+
+{% endblock %}

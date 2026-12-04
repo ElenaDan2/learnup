@@ -1,0 +1,740 @@
+{% extends "base.html" %}
+{% block title %}LearnUp — Învățare fără bariere{% endblock %}
+
+{% block content %}
+
+<!-- ========== HERO ========== -->
+<section class="card hero home-hero" aria-labelledby="hero-titlu">
+  <div class="hero-text">
+    <div class="badge home-badge">Soluție e-learning B2B • WCAG 2.2 • Universități din România</div>
+    <h1 id="hero-titlu" class="hero-h1">
+      Educație accesibilă<br>
+      <span class="hero-gradient">pentru toți studenții tăi</span>
+    </h1>
+    <p class="hero-motto">— Învățare fără bariere</p>
+    <p class="hero-desc">
+      LearnUp este platforma pe care universitățile o oferă studenților cu dizabilități.
+      Conformă WCAG 2.2, integrată cu structura ta academică, gata de utilizare în 48 de ore.
+    </p>
+    <div class="actions hero-actions">
+      <a class="btn btn-primary" href="#contact">Solicită demo gratuit</a>
+      <a class="btn" href="#preturi">Vezi planuri și prețuri</a>
+    </div>
+  </div>
+  <div class="hero-illu" aria-hidden="true">
+    <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+      <path d="M380 70c55 28 78 78 68 128-10 50-33 82-16 123 17 41 10 70-25 82-35 12-90-3-141-8-51-5-97 0-128-28-31-28-47-79-38-126 9-47 42-62 53-105 11-43 0-114 58-132 58-18 114 38 169 66Z" fill="rgba(245,158,11,.16)" transform="translate(-55,0)"/>
+      <g stroke="#F7AB2A" stroke-width="2.5" stroke-linecap="round">
+        <g stroke-dasharray="6, 5" class="hero-lines-dash">
+          <line x1="120" y1="120" x2="190" y2="125"/><line x1="190" y1="125" x2="275" y2="155"/>
+          <line x1="170" y1="220" x2="255" y2="220"/><line x1="275" y1="155" x2="255" y2="220"/>
+          <line x1="320" y1="240" x2="275" y2="155"/>
+        </g>
+        <g>
+          <line x1="120" y1="120" x2="170" y2="220"/><line x1="100" y1="230" x2="170" y2="220"/>
+          <line x1="240" y1="90" x2="190" y2="125"/><line x1="190" y1="125" x2="170" y2="220"/>
+          <line x1="170" y1="220" x2="275" y2="155"/><line x1="310" y1="160" x2="275" y2="155"/>
+          <line x1="320" y1="240" x2="255" y2="220"/>
+        </g>
+      </g>
+      <g fill="#FFFFFF" stroke="#F7AB2A" stroke-width="2.5">
+        <circle cx="190" cy="125" r="5"/><circle cx="170" cy="220" r="5"/>
+        <circle cx="275" cy="155" r="5"/><circle cx="255" cy="220" r="5"/>
+      </g>
+      <g>
+        <rect x="115" y="260" width="170" height="92" rx="12" fill="#FFFFFF" stroke="#F7AB2A" stroke-width="4"/>
+        <rect x="132" y="274" width="136" height="62" rx="10" fill="none" stroke="#FCE0A6" stroke-width="2"/>
+        <g transform="translate(200 300)">
+          <circle cx="0" cy="22" r="4" fill="#F7AB2A"/>
+          <path d="M-18 12a26 26 0 0 1 36 0" fill="none" stroke="#F7AB2A" stroke-width="4" stroke-linecap="round"/>
+          <path d="M-32 0a46 46 0 0 1 64 0" fill="none" stroke="#F7AB2A" stroke-width="4" stroke-linecap="round"/>
+        </g>
+      </g>
+      <g class="hero-avatar"><circle cx="120" cy="120" r="45" fill="#FFF0EE" stroke="#FFA8B5" stroke-width="4"/><circle cx="120" cy="120" r="18" fill="#FF6B80"/><circle cx="113" cy="117" r="2.5" fill="#0B1B3D"/><circle cx="127" cy="117" r="2.5" fill="#0B1B3D"/><path d="M 113 125 Q 120 132 127 125" fill="none" stroke="#0B1B3D" stroke-width="2.5" stroke-linecap="round"/></g>
+      <g class="hero-avatar"><circle cx="240" cy="90" r="40" fill="#E1F0FF" stroke="#F7C97E" stroke-width="4"/><circle cx="240" cy="90" r="16" fill="#60A0FF"/><circle cx="234" cy="87" r="2" fill="#0B1B3D"/><circle cx="246" cy="87" r="2" fill="#0B1B3D"/><path d="M 234 94 Q 240 100 246 94" fill="none" stroke="#0B1B3D" stroke-width="2" stroke-linecap="round"/></g>
+      <g class="hero-avatar"><circle cx="100" cy="230" r="28" fill="#E6F8EF" stroke="#FFA8B5" stroke-width="3"/><circle cx="100" cy="230" r="11" fill="#36D399"/><circle cx="96" cy="228" r="1.5" fill="#0B1B3D"/><circle cx="104" cy="228" r="1.5" fill="#0B1B3D"/><path d="M 96 233 Q 100 237 104 233" fill="none" stroke="#0B1B3D" stroke-width="1.5" stroke-linecap="round"/></g>
+      <g class="hero-avatar"><circle cx="310" cy="160" r="30" fill="#EBE1FF" stroke="#F7C97E" stroke-width="3"/><circle cx="310" cy="160" r="12" fill="#A07DFF"/><circle cx="305.5" cy="158" r="1.5" fill="#0B1B3D"/><circle cx="314.5" cy="158" r="1.5" fill="#0B1B3D"/><path d="M 305.5 163 Q 310 168 314.5 163" fill="none" stroke="#0B1B3D" stroke-width="1.5" stroke-linecap="round"/></g>
+      <g class="hero-avatar"><circle cx="320" cy="240" r="48" fill="#FFF0F3" stroke="#C4B5FD" stroke-width="4"/><circle cx="320" cy="240" r="18" fill="#FF6B80"/><circle cx="313" cy="237" r="2.5" fill="#0B1B3D"/><circle cx="327" cy="237" r="2.5" fill="#0B1B3D"/><path d="M 313 245 Q 320 252 327 245" fill="none" stroke="#0B1B3D" stroke-width="2.5" stroke-linecap="round"/></g>
+    </svg>
+  </div>
+</section>
+
+<!-- ========== STATISTICI ========== -->
+<section class="stats-band reveal" aria-label="Statistici platformă">
+  <div class="stat-item">
+    <strong class="stat-nr" data-target="50" data-suffix="+">0</strong>
+    <span>Universități partenere</span>
+  </div>
+  <div class="stat-divider" aria-hidden="true"></div>
+  <div class="stat-item">
+    <strong class="stat-nr" data-target="120000" data-suffix="">0</strong>
+    <span>Studenți activi</span>
+  </div>
+  <div class="stat-divider" aria-hidden="true"></div>
+  <div class="stat-item">
+    <strong class="stat-nr" data-target="100" data-suffix="%">0</strong>
+    <span>Navigabil din tastatură</span>
+  </div>
+  <div class="stat-divider" aria-hidden="true"></div>
+  <div class="stat-item">
+    <strong style="font-size:1.5rem;font-weight:800;color:var(--text);">WCAG 2.2</strong>
+    <span>Nivel AA</span>
+  </div>
+</section>
+
+<!-- ========== CUM FUNCTIONEAZA ========== -->
+<section class="home-section reveal" aria-labelledby="cum-functioneaza">
+  <h2 id="cum-functioneaza">Cum funcționează</h2>
+  <p class="section-sub">Trei pași simpli pentru acces la educație incluzivă</p>
+  <div class="steps-new">
+    <div class="step-new reveal-child">
+      <div class="step-new-nr" aria-hidden="true">1</div>
+      <div class="step-new-connector" aria-hidden="true"></div>
+      <div class="step-new-body">
+        <div class="step-new-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" width="34" height="34">
+            <path d="M3 10.5L12 5L21 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M5 10.5H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M6.5 10.5V18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M10 10.5V18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M14 10.5V18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M17.5 10.5V18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M4.5 18H19.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M3.5 21H20.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h3>Universitatea se abonează</h3>
+        <p>Instituția achiziționează un abonament și primește un cod unic de acces pentru studenți și profesori.</p>
+      </div>
+    </div>
+    <div class="step-new reveal-child" style="--delay:0.15s">
+      <div class="step-new-nr" aria-hidden="true">2</div>
+      <div class="step-new-connector" aria-hidden="true"></div>
+      <div class="step-new-body">
+                <div class="step-new-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" width="34" height="34">
+            <path d="M3 8L12 4L21 8L12 12L3 8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M7 10V14.5C7 16.2 9.2 17.5 12 17.5C14.8 17.5 17 16.2 17 14.5V10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M20 9V14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M20 14.5C20.8 14.5 21.5 15.2 21.5 16V17.5H18.5V16C18.5 15.2 19.2 14.5 20 14.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3>Studenții se înregistrează</h3>
+        <p>Fiecare student își creează cont folosind codul universității și adresa de e-mail instituțională.</p>
+      </div>
+    </div>
+    <div class="step-new reveal-child" style="--delay:0.3s">
+      <div class="step-new-nr" aria-hidden="true">3</div>
+      <div class="step-new-body">
+        <div class="step-new-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" width="34" height="34">
+            <path d="M5 4.5H10.5C11.6 4.5 12.5 5.4 12.5 6.5V19.5H6.5C4.8 19.5 3.5 18.2 3.5 16.5V6C3.5 5.2 4.2 4.5 5 4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M19 4.5H13.5C12.4 4.5 11.5 5.4 11.5 6.5V19.5H17.5C19.2 19.5 20.5 18.2 20.5 16.5V6C20.5 5.2 19.8 4.5 19 4.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M8 8H10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M15 8H17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M15 12H17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h3>Învățare accesibilă</h3>
+        <p>Acces la cursuri și lecții cu opțiuni de personalizare a interfeței pentru fiecare student.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== FEATURES GRID ========== -->
+<section class="home-section reveal" aria-labelledby="functionalitati">
+  <h2 id="functionalitati">Ce oferă LearnUp</h2>
+  <p class="section-sub">Proiectat conform standardelor internaționale de accesibilitate WCAG 2.2</p>
+  <div class="features-grid">
+    <div class="feature-card reveal-child">
+      <div class="feature-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/></svg></div>
+      <h3>Navigare din tastatură</h3>
+      <p>Focus vizibil, skip-link, ordine logică de tabulare. Compatibil cu NVDA și JAWS.</p>
+    </div>
+    <div class="feature-card reveal-child" style="--delay:0.1s">
+      <div class="feature-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+      <h3>Cursuri și materiale</h3>
+      <p>Vizualizator integrat pentru PDF și Word, cu zoom, fullscreen și navigare pagini.</p>
+    </div>
+    <div class="feature-card reveal-child" style="--delay:0.2s">
+      <div class="feature-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M4.93 19.07l1.41-1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></div>
+      <h3>Preferințe utilizator</h3>
+      <p>Font mărit, contrast ridicat, reducere animații — salvate instant, aplicate pe tot site-ul.</p>
+    </div>
+    <div class="feature-card reveal-child" style="--delay:0.3s">
+      <div class="feature-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+      <h3>Text to Speech</h3>
+      <p>Ascultă conținutul lecțiilor cu un singur click. Voce în română, viteză reglabilă.</p>
+    </div>
+    <div class="feature-card reveal-child" style="--delay:0.4s">
+      <div class="feature-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+      <h3>Progres și statistici</h3>
+      <p>Dashboard cu progres per curs, lecții completate și activitate recentă.</p>
+    </div>
+    <div class="feature-card reveal-child" style="--delay:0.5s">
+      <div class="feature-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
+      <h3>Multi-rol</h3>
+      <p>Student, Profesor, Administrator — fiecare cu dashboard și funcționalități dedicate.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ========== DE CE LEARNUP ========== -->
+<section class="home-section why-grid-section reveal" aria-labelledby="de-ce-learnup">
+  <h2 id="de-ce-learnup">De ce aleg universitățile LearnUp</h2>
+  <p class="section-sub">Argumente concrete pentru conducerea instituției</p>
+  <div class="why-grid">
+
+    <div class="why-card reveal-child">
+      <div class="why-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      </div>
+      <h3>Aliniere la WCAG 2.2</h3>
+<p>Platforma este proiectată în raport cu cerințele europene de accesibilitate digitală și urmărește criteriile WCAG 2.2 nivel AA, sprijinind universitățile în oferirea unui mediu educațional incluziv.</p>
+    </div>
+
+    <div class="why-card reveal-child" style="--delay:0.1s">
+      <div class="why-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <h3>Sprijin pentru retenția academică</h3>
+<p>Studenții cu dizabilități se confruntă mai des cu bariere digitale și organizaționale care pot afecta progresul și finalizarea studiilor. LearnUp reduce aceste bariere printr-un mediu accesibil, coerent și personalizat.</p>
+    </div>
+
+    <div class="why-card reveal-child" style="--delay:0.2s">
+      <div class="why-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <h3>Gata în 48 de ore</h3>
+      <p>Fără instalări, fără servere, fără echipă IT dedicată. Abonament → cod unic → studenții se înscriu. Implementare fără întreruperea activității academice.</p>
+    </div>
+
+    <div class="why-card reveal-child" style="--delay:0.3s">
+      <div class="why-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h3>Date izolate per universitate</h3>
+      <p>Fiecare universitate are acces exclusiv la datele propriilor utilizatori. Nicio informație nu este partajată cu alte instituții sau terți.</p>
+    </div>
+
+  </div>
+</section>
+
+<!-- ========== PREVIEW PLATFORMA ========== -->
+<section class="home-section reveal" aria-labelledby="preview-titlu">
+  <h2 id="preview-titlu">Cum arată platforma</h2>
+  <p class="section-sub">Un preview al experienței studentului — exact ce primesc cei din universitatea ta</p>
+  <div class="platform-preview reveal-child">
+    <div class="preview-browser-bar" aria-hidden="true">
+      <span class="preview-dot" style="background:#FF5F57;"></span>
+      <span class="preview-dot" style="background:#FFBD2E;"></span>
+      <span class="preview-dot" style="background:#28C840;"></span>
+      <span class="preview-url">learnup.ro/dashboard</span>
+    </div>
+    <div class="preview-screen-inner">
+      <div class="preview-topbar">
+        <strong>LearnUp</strong>
+        <span>Maria Ionescu &nbsp;·&nbsp; Student An II, Informatică</span>
+      </div>
+      <div class="preview-layout">
+        <nav class="preview-sidebar" aria-label="Meniu simulat">
+          <div class="preview-nav-item preview-nav-active">Dashboard</div>
+          <div class="preview-nav-item">Cursurile mele</div>
+          <div class="preview-nav-item">Notițe</div>
+          <div class="preview-nav-item">Preferințe</div>
+        </nav>
+        <div class="preview-content">
+          <div class="preview-stats-row">
+            <div class="preview-stat"><span class="preview-stat-val">3</span><span class="preview-stat-lbl">Cursuri active</span></div>
+            <div class="preview-stat"><span class="preview-stat-val">12</span><span class="preview-stat-lbl">Lecții completate</span></div>
+            <div class="preview-stat"><span class="preview-stat-val">68%</span><span class="preview-stat-lbl">Progres total</span></div>
+          </div>
+          <p class="preview-section-title">Continuă de unde ai rămas</p>
+          <div class="preview-course-item">
+            <div class="preview-course-dot" style="background:var(--primary);"></div>
+            <div class="preview-course-info">
+              <strong>Algoritmi și Structuri de Date</strong>
+              <div class="preview-bar-wrap"><div class="preview-bar-fill" style="width:75%;"></div></div>
+            </div>
+            <span class="preview-pct" style="color:var(--primary);">75%</span>
+          </div>
+          <div class="preview-course-item">
+            <div class="preview-course-dot" style="background:#60A5FA;"></div>
+            <div class="preview-course-info">
+              <strong>Baze de Date</strong>
+              <div class="preview-bar-wrap"><div class="preview-bar-fill" style="width:40%; background:#60A5FA;"></div></div>
+            </div>
+            <span class="preview-pct" style="color:#60A5FA;">40%</span>
+          </div>
+          <div class="preview-course-item">
+            <div class="preview-course-dot" style="background:#A78BFA;"></div>
+            <div class="preview-course-info">
+              <strong>Programare Web</strong>
+              <div class="preview-bar-wrap"><div class="preview-bar-fill" style="width:20%; background:#A78BFA;"></div></div>
+            </div>
+            <span class="preview-pct" style="color:#A78BFA;">20%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="preview-caption">
+    Studenții cu dizabilități pot activa oricând: font mărit, contrast ridicat, mod fără distrageri, text-to-speech și highlight pe text.
+  </p>
+</section>
+
+<!-- ========== COMPARATIV ========== -->
+<section class="home-section reveal" aria-labelledby="comparativ-titlu">
+  <h2 id="comparativ-titlu">LearnUp față de alternativele existente</h2>
+  <p class="section-sub">De ce LearnUp integrează nativ funcții care, în alte platforme, depind de configurări, extensii sau aplicații separate</p>
+
+  <div class="comp-wrap reveal-child">
+    <div class="comp-scroll">
+      <table class="comp-table" role="table">
+        <thead>
+          <tr>
+            <th scope="col">Funcționalitate</th>
+            <th scope="col" class="comp-hl">LearnUp</th>
+            <th scope="col">Moodle</th>
+            <th scope="col">Google Classroom</th>
+            <th scope="col">Microsoft Teams</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr>
+            <td>Preferințe de accesibilitate salvate per student</td>
+            <td class="comp-hl"><span class="comp-check" aria-label="Da">✓</span> Nativ</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Prin configurare / plugin</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Prin ecosistem Google</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Prin Microsoft 365</td>
+          </tr>
+
+          <tr>
+            <td>Linie de focus / sprijin pentru citire</td>
+            <td class="comp-hl"><span class="comp-check" aria-label="Da">✓</span> În lecții</td>
+            <td><span class="comp-cross" aria-label="Nu">✗</span> Nu nativ în LMS</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Prin extensii / instrumente</td>
+            <td><span class="comp-check" aria-label="Da">✓</span> Immersive Reader</td>
+          </tr>
+
+          <tr>
+            <td>Text-to-Speech pentru conținut educațional</td>
+            <td class="comp-hl"><span class="comp-check" aria-label="Da">✓</span> Integrat în lecție</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Plugin ReadSpeaker</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Prin instrumente Google</td>
+            <td><span class="comp-check" aria-label="Da">✓</span> Immersive Reader</td>
+          </tr>
+
+          <tr>
+            <td>Highlight text și notițe legate de lecție</td>
+            <td class="comp-hl"><span class="comp-check" aria-label="Da">✓</span> Nativ</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Depinde de curs / plugin</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> În aplicații asociate</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> În aplicații asociate</td>
+          </tr>
+
+          <tr>
+            <td>Aliniere la standarde de accesibilitate</td>
+            <td class="comp-hl"><span class="comp-check" aria-label="Da">✓</span> WCAG 2.2 AA urmărit</td>
+            <td><span class="comp-check" aria-label="Da">✓</span> WCAG 2.2 AA platformă</td>
+            <td><span class="comp-check" aria-label="Da">✓</span> ACR / VPAT public</td>
+            <td><span class="comp-check" aria-label="Da">✓</span> ACR / suport accesibilitate</td>
+          </tr>
+
+          <tr>
+            <td>Structură academică universitate / facultate / grupă</td>
+            <td class="comp-hl"><span class="comp-check" aria-label="Da">✓</span> Model dedicat</td>
+            <td><span class="comp-check" aria-label="Da">✓</span> Configurabil</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Clase / cursuri</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Echipe / clase</td>
+          </tr>
+
+          <tr>
+            <td>Necesită infrastructură / configurare instituțională</td>
+            <td class="comp-hl comp-strong">Redus</td>
+            <td>Ridicat / administrare LMS</td>
+            <td>Redus</td>
+            <td>Depinde de licență</td>
+          </tr>
+
+          <tr>
+            <td>Interfață și conținut adaptate pentru română</td>
+            <td class="comp-hl"><span class="comp-check" aria-label="Da">✓</span> Proiectat în română</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Localizare disponibilă</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Localizare disponibilă</td>
+            <td><span class="comp-partial" aria-label="Parțial">~</span> Localizare disponibilă</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ========== TESTIMONIALE ========== -->
+<section class="home-section testi-section reveal" aria-labelledby="testimoniale-titlu">
+  <h2 id="testimoniale-titlu">Ce spun universitățile partenere</h2>
+  <p class="section-sub">Experiențe reale de la instituții care au adoptat LearnUp</p>
+  <div class="testi-grid">
+
+    <div class="testi-card reveal-child">
+      <div class="testi-stars" aria-label="5 stele din 5">★★★★★</div>
+      <blockquote class="testi-text">
+        „Am redus rata de abandon la studenții cu dizabilități cu 40% în primul semestru. LearnUp face ceea ce alte platforme doar promit."
+      </blockquote>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:#FEF3C7; color:#92400E;" aria-hidden="true">AM</div>
+        <div>
+          <strong class="testi-name">Prof. Dr. Andrei MUNTEANU</strong>
+          <span class="testi-role">Rector, Universitatea Armonia</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="testi-card reveal-child" style="--delay:0.1s">
+      <div class="testi-stars" aria-label="5 stele din 5">★★★★★</div>
+      <blockquote class="testi-text">
+        „Implementarea a durat 2 zile. Studenții noștri cu dislexie au acum instrumente pe care nu le-am putut oferi în 10 ani de Moodle."
+      </blockquote>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:#DBEAFE; color:#1E40AF;" aria-hidden="true">IP</div>
+        <div>
+          <strong class="testi-name">Conf. Dr. Irina PAVEL</strong>
+          <span class="testi-role">Prodecan, Facultatea de Informatică, Universitatea Nova</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="testi-card reveal-child" style="--delay:0.2s">
+      <div class="testi-stars" aria-label="5 stele din 5">★★★★★</div>
+      <blockquote class="testi-text">
+        „Din punct de vedere IT, migrarea a fost surprinzător de simplă. Suportul tehnic a răspuns în sub o oră la fiecare întrebare."
+      </blockquote>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:#D1FAE5; color:#065F46;" aria-hidden="true">AC</div>
+        <div>
+          <strong class="testi-name">Adrian STOICA</strong>
+          <span class="testi-role">Director IT, Universitatea Meridian</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="testi-card reveal-child" style="--delay:0.3s">
+      <div class="testi-stars" aria-label="5 stele din 5">★★★★★</div>
+      <blockquote class="testi-text">
+        „Ca student cu ADHD, în sfârșit o platformă care nu mă face să mă simt dezavantajat față de colegi. Reading ruler-ul schimbă tot."
+      </blockquote>
+      <div class="testi-author">
+        <div class="testi-avatar" style="background:#EDE9FE; color:#5B21B6;" aria-hidden="true">RD</div>
+        <div>
+          <strong class="testi-name">Radu DUMITRESCU</strong>
+          <span class="testi-role">Student, An III, Drept — Universitatea Aurora</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ========== PREȚURI ========== -->
+<section class="home-section reveal" id="preturi" aria-labelledby="titlu-preturi">
+  <h2 id="titlu-preturi">Planuri și prețuri</h2>
+  <p class="section-sub">Un singur plan, toate funcționalitățile incluse. Prețul variază doar în funcție de numărul de studenți.</p>
+
+ <div class="preturi-grid">
+
+    <div class="pret-card reveal-child">
+      <div class="pret-badge-wrap"><span class="pret-badge">până la 5.000 studenți</span></div>
+      <div class="pret-val">20 <span>RON/student/an</span></div>
+      <p class="pret-sub">toate funcționalitățile incluse</p>
+      <a href="{% url 'abonament' %}" class="btn pret-btn" style="margin-top:auto;">Cumpără acum</a>
+    </div>
+
+    <div class="pret-card pret-card-featured reveal-child" style="--delay:0.1s">
+      <div class="pret-badge-wrap"><span class="pret-badge pret-badge-pro">5.001 — 15.000 studenți</span></div>
+      <div class="pret-val">15 <span>RON/student/an</span></div>
+      <p class="pret-sub">toate funcționalitățile incluse</p>
+      <a href="{% url 'abonament' %}" class="btn btn-primary pret-btn" style="margin-top:auto;">Cumpără acum</a>
+    </div>
+
+    <div class="pret-card reveal-child" style="--delay:0.2s">
+      <div class="pret-badge-wrap"><span class="pret-badge">15.001 — 30.000 studenți</span></div>
+      <div class="pret-val">12 <span>RON/student/an</span></div>
+      <p class="pret-sub">toate funcționalitățile incluse</p>
+      <a href="{% url 'abonament' %}" class="btn pret-btn" style="margin-top:auto;">Cumpără acum</a>
+    </div>
+
+    <div class="pret-card reveal-child" style="--delay:0.3s">
+      <div class="pret-badge-wrap"><span class="pret-badge">peste 30.000 studenți</span></div>
+      <div class="pret-val">10 <span>RON/student/an</span></div>
+      <p class="pret-sub">toate funcționalitățile incluse</p>
+      <a href="{% url 'abonament' %}" class="btn pret-btn" style="margin-top:auto;">Cumpără acum</a>
+    </div>
+
+  </div>
+  </div>
+
+</section>
+
+<!-- ========== FAQ ========== -->
+<section class="home-section reveal" aria-labelledby="titlu-faq">
+  <h2 id="titlu-faq">Întrebări frecvente</h2>
+  <p class="section-sub">Răspunsuri la cele mai comune întrebări despre LearnUp</p>
+
+  <div class="faq-list" role="list">
+
+    <div class="faq-item reveal-child" role="listitem">
+      <button class="faq-btn" aria-expanded="false" aria-controls="faq-1">
+        <span>Ce este codul universității și cum îl primesc?</span>
+        <span class="faq-icon" aria-hidden="true">+</span>
+      </button>
+      <div id="faq-1" class="faq-body" hidden>
+        <p>Codul universității este un cod unic de 8 caractere generat automat la achiziționarea abonamentului. Administratorul universității îl primește pe ecranul de confirmare și îl distribuie studenților și profesorilor pentru înregistrare.</p>
+      </div>
+    </div>
+
+    <div class="faq-item reveal-child" style="--delay:0.05s" role="listitem">
+      <button class="faq-btn" aria-expanded="false" aria-controls="faq-2">
+        <span>Cum se înregistrează studenții pe platformă?</span>
+        <span class="faq-icon" aria-hidden="true">+</span>
+      </button>
+      <div id="faq-2" class="faq-body" hidden>
+        <p>Adminul universității adaugă studenții în platformă cu adresele lor de email instituțional. Studenții primesc codul universității și se înregistrează la <strong>/register/</strong> folosind emailul instituțional + codul primit + o parolă aleasă de ei.</p>
+      </div>
+    </div>
+
+    <div class="faq-item reveal-child" style="--delay:0.1s" role="listitem">
+      <button class="faq-btn" aria-expanded="false" aria-controls="faq-3">
+        <span>Platforma este conformă cu WCAG 2.2?</span>
+        <span class="faq-icon" aria-hidden="true">+</span>
+      </button>
+      <div id="faq-3" class="faq-body" hidden>
+        <p>LearnUp este proiectată urmărind criteriile WCAG 2.2 nivel AA relevante pentru o platformă educațională. Paginile principale ale experienței studentului au fost validate cu Lighthouse și verificate manual pentru navigare, contrast, focus vizibil și etichetarea controalelor interactive.</p>
+      </div>
+    </div>
+
+    <div class="faq-item reveal-child" style="--delay:0.15s" role="listitem">
+  <button class="faq-btn" aria-expanded="false" aria-controls="faq-4">
+    <span>Datele studenților sunt în siguranță?</span>
+    <span class="faq-icon" aria-hidden="true">+</span>
+  </button>
+  <div id="faq-4" class="faq-body" hidden>
+    <p>Platforma folosește autentificare pe roluri, protecție CSRF și izolare logică a datelor între universități. Fiecare instituție poate accesa doar utilizatorii și conținutul propriu, iar administratorul universității controlează activarea conturilor și accesul utilizatorilor.</p>
+  </div>
+</div>
+
+    <div class="faq-item reveal-child" style="--delay:0.2s" role="listitem">
+      <button class="faq-btn" aria-expanded="false" aria-controls="faq-5">
+        <span>Există o perioadă de probă gratuită?</span>
+        <span class="faq-icon" aria-hidden="true">+</span>
+      </button>
+      <div id="faq-5" class="faq-body" hidden>
+        <p>Da, oferim o perioadă de probă de 30 de zile gratuit pentru universități. Contactați-ne la <strong>contact@learnup.ro</strong> sau completați formularul de mai jos pentru a solicita accesul de probă.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ========== CTA BANNER ========== -->
+<section class="home-section reveal" aria-label="Chemare la acțiune">
+  <div class="cta-banner">
+    <h2>Gata să oferi studenților tăi cea mai accesibilă experiență de învățare?</h2>
+    <p>Alătură-te universităților care au ales să nu lase niciun student în urmă.</p>
+    <div class="cta-btns">
+      <a href="#contact" class="btn btn-primary" style="min-height:48px; padding:0 28px; font-size:1rem;">Solicită demo gratuit</a>
+      <a href="{% url 'abonament' %}" class="btn" style="min-height:48px; padding:0 28px; font-size:1rem;">Vezi planuri și prețuri</a>
+    </div>
+  </div>
+</section>
+
+<!-- ========== CONTACT ========== -->
+<section class="home-section reveal" id="contact" aria-labelledby="titlu-contact">
+  <div class="contact-wrap">
+
+    <div class="contact-info">
+      <h2 id="titlu-contact" style="margin:0 0 12px;">Vrei să afli mai multe?</h2>
+      <p style="color:var(--muted); line-height:1.7; margin:0 0 28px;">
+        Echipa noastră este disponibilă pentru demonstrații live, întrebări tehnice
+        sau orice altceva ai nevoie înainte de a lua o decizie.
+      </p>
+
+      <div class="contact-card-item">
+        <div class="contact-icon" aria-hidden="true">✉</div>
+        <div>
+          <strong>Email</strong>
+          <a href="mailto:contact@learnup.ro">contact@learnup.ro</a>
+        </div>
+      </div>
+
+      <div class="contact-card-item">
+        <div class="contact-icon" aria-hidden="true">📞</div>
+        <div>
+          <strong>Telefon</strong>
+          <a href="tel:+40721000000">+40 721 000 000</a>
+        </div>
+      </div>
+
+      <div class="contact-card-item">
+        <div class="contact-icon" aria-hidden="true">🕐</div>
+        <div>
+          <strong>Program</strong>
+          <span style="color:var(--muted);">Luni–Vineri, 9:00–18:00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="contact-form-wrap">
+      <h3 style="margin:0 0 20px; font-size:1.1rem;">Trimite un mesaj</h3>
+      <div id="contact-success" role="status" aria-live="polite"
+           style="display:none; background:rgba(22,163,74,0.1); color:#166534;
+                  border:1px solid rgba(22,163,74,0.3); border-radius:10px;
+                  padding:12px 16px; margin-bottom:16px; font-weight:600;">
+        ✓ Mesajul a fost trimis! Te contactăm în cel mult 24 de ore.
+      </div>
+      <div class="form-grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label for="c-nume">Nume</label>
+          <input type="text" id="c-nume" placeholder="Ion Popescu" autocomplete="name">
+        </div>
+        <div class="form-group">
+          <label for="c-email">Email instituțional</label>
+          <input type="email" id="c-email" placeholder="ion@universitate.ro" autocomplete="email">
+        </div>
+      </div>
+      <div class="form-group" style="margin-top:12px;">
+        <label for="c-universitate">Universitate</label>
+        <input type="text" id="c-universitate" placeholder="Universitatea din...">
+      </div>
+      <div class="form-group" style="margin-top:12px;">
+        <label for="c-mesaj">Mesaj</label>
+        <textarea id="c-mesaj" rows="4"
+                  placeholder="Vreau o demonstrație / Am o întrebare despre..."></textarea>
+      </div>
+      <button type="button" onclick="trimiteContact()"
+              class="btn btn-primary"
+              style="width:100%; margin-top:16px; min-height:48px;">
+        Trimite mesajul
+      </button>
+    </div>
+
+  </div>
+</section>
+
+<!-- ========== FOOTER ========== -->
+<footer class="home-footer" role="contentinfo">
+  <div class="home-footer-inner">
+    <div>
+      <strong style="font-size:1.1rem;">LearnUp</strong>
+      <p style="font-size:0.82rem; color:var(--muted); margin:4px 0 0;">
+        Platformă e-learning accesibilă pentru universități
+      </p>
+    </div>
+    <div class="footer-links">
+      <a href="{% url 'abonament' %}">Abonament</a>
+      <a href="#preturi">Prețuri</a>
+      <a href="#contact">Contact</a>
+      <a href="{% url 'accesibilitate' %}">Accesibilitate</a>
+    </div>
+    <p style="font-size:0.78rem; color:var(--muted); margin:0;">
+      © 2026 LearnUp · <a href="{% url 'termeni' %}" style="color:var(--muted);">Termeni și condiții</a>
+    </p>
+  </div>
+</footer>
+
+<script>
+// ---- Reveal la scroll ----
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(el => {
+    if (el.isIntersecting) {
+      el.target.classList.add('revealed');
+      el.target.querySelectorAll('.reveal-child').forEach(c => c.classList.add('revealed'));
+    }
+  });
+}, { threshold: 0.08 });
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// ---- Counter animat ----
+function animateCounter(el) {
+  const target = parseInt(el.dataset.target);
+  const suffix = el.dataset.suffix || '';
+  const duration = 1800;
+  const start = performance.now();
+  function update(now) {
+    const p = Math.min((now - start) / duration, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const val = Math.round(eased * target);
+    el.textContent = val >= 1000 ? val.toLocaleString('ro-RO') + suffix : val + suffix;
+    if (p < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+const statsObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.querySelectorAll('.stat-nr').forEach(animateCounter);
+      statsObserver.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.3 });
+const statsBand = document.querySelector('.stats-band');
+if (statsBand) statsObserver.observe(statsBand);
+
+// ---- FAQ Accordion ----
+document.querySelectorAll('.faq-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    const expanded = this.getAttribute('aria-expanded') === 'true';
+    // Închide toate
+    document.querySelectorAll('.faq-btn').forEach(b => {
+      b.setAttribute('aria-expanded', 'false');
+      b.querySelector('.faq-icon').textContent = '+';
+      document.getElementById(b.getAttribute('aria-controls')).hidden = true;
+    });
+    // Deschide curentul dacă era închis
+    if (!expanded) {
+      this.setAttribute('aria-expanded', 'true');
+      this.querySelector('.faq-icon').textContent = '−';
+      document.getElementById(this.getAttribute('aria-controls')).hidden = false;
+    }
+  });
+});
+
+// ---- Contact form  ----
+function trimiteContact() {
+  const nume = document.getElementById('c-nume').value.trim();
+  const email = document.getElementById('c-email').value.trim();
+  const universitate = document.getElementById('c-universitate').value.trim();
+  const mesaj = document.getElementById('c-mesaj').value.trim();
+  if (!nume || !email || !mesaj) {
+    alert('Completează numele, emailul și mesajul.');
+    return;
+  }
+  fetch('/contact/trimite/', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': '{{ csrf_token }}',
+    },
+    body: JSON.stringify({ nume, email, universitate, mesaj }),
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.ok) {
+      document.getElementById('contact-success').style.display = 'block';
+      document.getElementById('c-nume').value = '';
+      document.getElementById('c-email').value = '';
+      document.getElementById('c-universitate').value = '';
+      document.getElementById('c-mesaj').value = '';
+      setTimeout(() => {
+        document.getElementById('contact-success').style.display = 'none';
+      }, 5000);
+    } else {
+      alert('Eroare: ' + (data.eroare || 'Necunoscută'));
+    }
+  })
+  .catch(() => alert('Eroare de rețea. Încearcă din nou.'));
+}
+</script>
+
+{% endblock %}

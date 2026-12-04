@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Accesibilitate — LearnUp{% endblock %}
+
+{% block content %}
+<div style="max-width:760px; margin:0 auto;">
+  <a href="{% url 'home' %}" style="display:inline-flex; align-items:center; gap:6px; color:var(--muted); text-decoration:none; font-size:0.875rem; margin-bottom:24px;"
+     onmouseover="this.style.color='var(--text)'" onmouseout="this.style.color='var(--muted)'">
+    ← Înapoi la pagina principală
+  </a>
+
+  <div style="margin-bottom:32px;">
+    <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--primary);">ACCESIBILITATE</span>
+    <h1 style="margin:8px 0 4px; font-size:2rem;">Platformă proiectată pentru toți</h1>
+    <p style="color:var(--muted); margin:0;">Ultima actualizare: iunie 2026</p>
+  </div>
+
+  <div class="card" style="margin-bottom:20px; padding:28px 32px;">
+    <h2 style="margin:0 0 12px; font-size:1.1rem;">1. Angajamentul nostru față de accesibilitate</h2>
+    <p style="color:var(--muted); line-height:1.7; margin:0;">
+      LearnUp a fost proiectată de la zero cu accesibilitatea ca principiu central, nu ca funcționalitate adăugată ulterior.
+      Platforma urmărește criteriile <strong>WCAG 2.2 nivel AA</strong> relevante pentru o platformă educațională și integrează
+      funcții dedicate studenților cu dizabilități vizuale, cognitive sau de altă natură, astfel încât accesul la conținutul
+      educațional să fie cât mai echitabil.
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom:20px; padding:28px 32px;">
+    <h2 style="margin:0 0 12px; font-size:1.1rem;">2. Cadrul legislativ</h2>
+    <p style="color:var(--muted); line-height:1.7; margin:0 0 12px;">
+      Accesibilitatea digitală în mediul universitar românesc este susținută de mai multe acte normative și standarde:
+    </p>
+    <ul style="color:var(--muted); line-height:1.9; margin:0; padding-left:20px;">
+      <li>
+        <strong>Legea nr. 199/2023</strong> privind învățământul superior prevede acces adaptat și condiții adecvate
+        pentru desfășurarea activităților academice de către studenții cu dizabilități.
+      </li>
+      <li>
+        <strong>Legea nr. 16/2026</strong> introduce dreptul studenților cu dizabilități și/sau cerințe educaționale speciale
+        de a participa, la cerere, în format hibrid la activitățile didactice și de cercetare.
+      </li>
+      <li>
+        <strong>Directiva UE 2016/2102</strong> stabilește cerințe privind accesibilitatea site-urilor web și a aplicațiilor mobile
+        ale organismelor din sectorul public.
+      </li>
+    </ul>
+  </div>
+
+  <div class="card" style="margin-bottom:20px; padding:28px 32px;">
+    <h2 style="margin:0 0 16px; font-size:1.1rem;">3. Funcții de accesibilitate disponibile</h2>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Font mărit</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Crește dimensiunea textului pentru o lizibilitate îmbunătățită.</p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Contrast ridicat</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Mod de afișare cu contrast sporit pentru utilizatorii care au nevoie de diferențiere vizuală mai clară.</p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Font OpenDyslexic</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Font destinat îmbunătățirii lizibilității pentru utilizatorii cu dislexie.</p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Filtre pentru daltonism</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Filtre pentru deuteranopie, protanopie și tritanopie, aplicate la nivelul interfeței.</p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Reducere animații</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Reduce efectele de mișcare pentru utilizatorii sensibili la animații sau tranziții vizuale.</p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Text-to-Speech</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Citire cu voce a conținutului lecției prin funcții native ale browserului.</p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Linie de focus</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Bară de ghidare a rândului curent, utilă pentru studenții cu dislexie, ADHD sau dificultăți de concentrare.</p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Mod fără distrageri</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Afișare simplificată a lecției, cu reducerea elementelor vizuale secundare.</p>
+      </div>
+
+      <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; margin:0 0 4px; font-size:0.9rem;">Preferințe persistente</p>
+        <p style="color:var(--muted); font-size:0.83rem; margin:0; line-height:1.5;">Setările de accesibilitate sunt salvate în contul utilizatorului și se aplică automat la sesiunile următoare.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px; padding:28px 32px;">
+    <h2 style="margin:0 0 12px; font-size:1.1rem;">4. Aliniere la WCAG 2.2</h2>
+    <p style="color:var(--muted); line-height:1.7; margin:0 0 12px;">
+      LearnUp urmărește alinierea la standardul WCAG 2.2 nivel AA pentru paginile principale ale experienței studentului.
+      Aspectele urmărite includ contrast suficient al culorilor, navigare de la tastatură, focus vizibil, etichetarea elementelor
+      interactive, redimensionarea textului și subtitrări pentru materialele video.
+    </p>
+    <p style="color:var(--muted); line-height:1.7; margin:0 0 12px;">
+      Validarea accesibilității a fost realizată prin audit automat Lighthouse și verificare manuală a criteriilor relevante
+      pentru interfața studentului. Un audit formal complet, realizat cu utilizatori reali care folosesc tehnologii asistive,
+      poate reprezenta o etapă viitoare de dezvoltare.
+    </p>
+    <p style="color:var(--muted); line-height:1.7; margin:0;">
+  Dacă întâmpini o problemă de accesibilitate pe platformă, ne poți contacta la
+  <a href="mailto:contact@learnup.ro" style="color:var(--primary);">contact@learnup.ro</a>
+  sau poți semnala problema administratorului universității.
+</p>
+  </div>
+</div>
+{% endblock %}

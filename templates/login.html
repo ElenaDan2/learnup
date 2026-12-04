@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}Autentificare{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+  <div class="auth-card">
+    <div class="auth-header">
+      <p class="auth-eyebrow">Acces în platformă</p>
+      <h1>Autentificare</h1>
+      <p class="auth-text">
+        Completează datele de mai jos pentru a intra în platforma e-learning.
+      </p>
+    </div>
+
+    <form method="post" class="auth-form" novalidate id="login-form">
+      {% csrf_token %}
+{% for message in messages %}
+  {% if message.tags == 'error' %}
+    <div class="status-message status-error" role="alert">{{ message }}</div>
+  {% endif %}
+{% endfor %}
+      <div
+        id="form-status"
+        class="status-message status-error"
+        role="alert"
+        hidden
+      ></div>
+
+      <div class="form-group" id="group-email">
+        <label for="email">Adresă de e-mail</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          autocomplete="email"
+          required
+          aria-describedby="email-help email-error"
+        >
+        <p id="email-help" class="form-help">
+          Introdu adresa de e-mail folosită la înregistrare.
+        </p>
+        <p id="email-error" class="error-text" role="alert" hidden></p>
+      </div>
+
+      <div class="form-group" id="group-password">
+        <label for="password">Parolă</label>
+        <div style="position:relative;">
+          <input
+            type="password"
+            id="password"
+            name="password"
+            autocomplete="current-password"
+            required
+            aria-describedby="password-help password-error"
+            style="padding-right:48px; width:100%; box-sizing:border-box;"
+          >
+          <button type="button" id="btn-show-password"
+            onclick="toggleParola()"
+            aria-label="Arată parola"
+            aria-pressed="false"
+            style="position:absolute; right:12px; top:50%; transform:translateY(-50%);
+                   background:none; border:none; cursor:pointer; color:var(--muted);
+                   font-size:1.1rem; padding:4px; line-height:1;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <p id="password-help" class="form-help">
+          Câmp obligatoriu. Parola este introdusă în mod securizat.
+        </p>
+        <p id="password-error" class="error-text" hidden></p>
+      </div>
+
+      <div class="form-options">
+        <label class="checkbox-row" for="remember_me">
+          <input type="checkbox" id="remember_me" name="remember_me">
+          <span>Ține-mă minte pe acest dispozitiv</span>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="auth-btn-primary">Autentificare</button>
+        <a href="{% url 'register' %}" class="auth-btn-secondary">Creează cont</a>
+      </div>
+    </form>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const form = document.getElementById("login-form");
+    const statusBox = document.getElementById("form-status");
+
+    const emailInput = document.getElementById("email");
+    const emailGroup = document.getElementById("group-email");
+    const emailError = document.getElementById("email-error");
+
+    const passwordInput = document.getElementById("password");
+    const passwordGroup = document.getElementById("group-password");
+    const passwordError = document.getElementById("password-error");
+
+    function showFieldError(group, input, errorEl, message) {
+      group.classList.add("has-error");
+      input.setAttribute("aria-invalid", "true");
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
+
+    function clearFieldError(group, input, errorEl) {
+      group.classList.remove("has-error");
+      input.removeAttribute("aria-invalid");
+      errorEl.textContent = "";
+      errorEl.hidden = true;
+    }
+
+    function validateEmail() {
+      const value = emailInput.value.trim();
+
+      if (!value) {
+        showFieldError(
+          emailGroup,
+          emailInput,
+          emailError,
+          "Introdu adresa de e-mail."
+        );
+        return false;
+      }
+
+      if (emailInput.validity.typeMismatch) {
+        showFieldError(
+          emailGroup,
+          emailInput,
+          emailError,
+          "Introdu o adresă de e-mail validă, de forma nume@domeniu.ro."
+        );
+        return false;
+      }
+
+      clearFieldError(emailGroup, emailInput, emailError);
+      return true;
+    }
+
+    function validatePassword() {
+      const value = passwordInput.value.trim();
+
+      if (!value) {
+        showFieldError(
+          passwordGroup,
+          passwordInput,
+          passwordError,
+          "Introdu parola."
+        );
+        return false;
+      }
+
+      clearFieldError(passwordGroup, passwordInput, passwordError);
+      return true;
+    }
+
+    function hideStatus() {
+      statusBox.hidden = true;
+      statusBox.textContent = "";
+    }
+
+    function showStatus(message) {
+      statusBox.hidden = false;
+      statusBox.textContent = message;
+    }
+
+    emailInput.addEventListener("blur", validateEmail);
+    passwordInput.addEventListener("blur", validatePassword);
+
+    emailInput.addEventListener("input", function () {
+      if (emailInput.hasAttribute("aria-invalid")) {
+        validateEmail();
+      }
+      if (!statusBox.hidden) {
+        hideStatus();
+      }
+    });
+
+    passwordInput.addEventListener("input", function () {
+      if (passwordInput.hasAttribute("aria-invalid")) {
+        validatePassword();
+      }
+      if (!statusBox.hidden) {
+        hideStatus();
+      }
+    });
+
+    form.addEventListener("submit", function (event) {
+      const emailOk = validateEmail();
+      const passwordOk = validatePassword();
+
+      if (emailOk && passwordOk) {
+        hideStatus();
+        return;
+      }
+
+      event.preventDefault();
+
+      showStatus(
+        "Formularul nu a fost trimis. Verifică câmpurile marcate și corectează erorile."
+      );
+
+      if (!emailOk) {
+        emailInput.focus();
+      } else if (!passwordOk) {
+        passwordInput.focus();
+      }
+    });
+  })();
+
+function toggleParola() {
+    const input = document.getElementById('password');
+    const btn = document.getElementById('btn-show-password');
+    const arata = input.type === 'password';
+    input.type = arata ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', arata ? 'true' : 'false');
+    btn.setAttribute('aria-label', arata ? 'Ascunde parola' : 'Arată parola');
+    btn.innerHTML = arata ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  }
+
+</script>
+{% endblock %}

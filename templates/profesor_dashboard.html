@@ -1,0 +1,595 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Profesor — LearnUp{% endblock %}
+
+{% block content %}
+
+<h2 class="sr-only">Dashboard profesor</h2>
+
+<div style="margin-bottom:24px;">
+  <h1 style="font-size:1.5rem; font-weight:500; margin:0 0 4px;">Bună, {{ user.first_name }}!</h1>
+  <p style="color:var(--muted); font-size:0.875rem; margin:0;">Cursurile tale — {{ user.universitate.nume }}</p>
+</div>
+
+<div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:16px; align-items:center;">
+  <div style="position:relative; flex:1; min-width:200px;">
+    <svg style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted);" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <input type="search" id="search-prof" placeholder="Caută un curs..."
+      aria-label="Caută un curs"
+      style="width:100%; padding:9px 12px 9px 38px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:0.9rem;">
+  </div>
+  <select id="sort-prof" aria-label="Sortează cursurile"
+    style="padding:9px 14px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:0.875rem; cursor:pointer;">
+    <option value="default">Sortare implicită</option>
+    <option value="alfa">Alfabetic</option>
+    <option value="an">După an de studiu</option>
+    <option value="semestru">După semestru</option>
+  </select>
+</div>
+
+<div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;" role="group" aria-label="Filtrează după an">
+  <button class="prof-filter activ" data-an="" onclick="setProfFilter(this)"
+    style="padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:var(--primary); color:#111; font-size:0.82rem; font-weight:600; cursor:pointer;">
+    Toate
+  </button>
+  <button class="prof-filter" data-an="1" onclick="setProfFilter(this)"
+    style="padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.82rem; cursor:pointer;">
+    Anul 1
+  </button>
+  <button class="prof-filter" data-an="2" onclick="setProfFilter(this)"
+    style="padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.82rem; cursor:pointer;">
+    Anul 2
+  </button>
+  <button class="prof-filter" data-an="3" onclick="setProfFilter(this)"
+    style="padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.82rem; cursor:pointer;">
+    Anul 3
+  </button>
+  <button class="prof-filter" data-an="4" onclick="setProfFilter(this)"
+    style="padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.82rem; cursor:pointer;">
+    Anul 4
+  </button>
+  <button class="prof-filter" data-an="sem1" onclick="setProfFilter(this)"
+    style="padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.82rem; cursor:pointer;">
+    Sem. 1
+  </button>
+  <button class="prof-filter" data-an="sem2" onclick="setProfFilter(this)"
+    style="padding:5px 14px; border-radius:999px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:0.82rem; cursor:pointer;">
+    Sem. 2
+  </button>
+</div>
+
+<div id="prof-no-results" style="display:none;" class="card" style="margin-bottom:10px;">
+  <p style="color:var(--muted); text-align:center; padding:16px;">Niciun curs nu corespunde filtrului selectat.</p>
+</div>
+
+{% if cursuri %}
+{% for curs in cursuri %}
+<div class="curs-card" style="margin-bottom:10px;"
+     data-titlu="{{ curs.titlu|lower }}"
+     data-an="{{ curs.an_studiu }}"
+     data-semestru="{{ curs.semestru }}"
+     data-facultate="{{ curs.grupe.first.grupa.specializare.facultate.nume|default:''|lower }}">
+
+  <div class="curs-head" onclick="toggleCurs('{{ curs.id }}')" role="button" aria-expanded="true" aria-controls="body-{{ curs.id }}">
+    <div style="flex:1;">
+<p style="font-size:1rem; font-weight:500; margin:0 0 2px; display:flex; align-items:center; gap:8px;">
+  {{ curs.titlu }}
+  {% if curs.intrebari_noi_count %}
+  <span style="background:#dc2626; color:#fff; border-radius:999px; font-size:0.7rem; font-weight:700; padding:2px 8px; flex-shrink:0;"
+        aria-label="{{ curs.intrebari_noi_count }} întrebări noi nerezolvate">
+    {{ curs.intrebari_noi_count }} întrebări noi
+  </span>
+  {% endif %}
+</p>    
+  <p style="font-size:0.78rem; color:var(--muted); margin:0;">{{ curs.cod_curs }} · Anul {{ curs.an_studiu }} · Sem. {{ curs.semestru }} · {{ curs.credite }} credite</p>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+    <a href="{% url 'profesor_curs_detail' curs.id %}" 
+   onclick="event.stopPropagation()"
+   class="btn" 
+   style="font-size:0.75rem; padding:4px 12px;">
+  Vezi cursul
+</a>
+      <span style="font-size:0.75rem; color:var(--muted); background:var(--bg); border:1px solid var(--border); border-radius:999px; padding:2px 10px;">{{ curs.lectii.count }} lecții</span>
+<div style="position:relative;">
+  <button class="btn-add" onclick="event.stopPropagation(); toggleDD('dd-{{ curs.id }}')"
+    aria-label="Adaugă conținut la {{ curs.titlu }}" aria-haspopup="true">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" stroke="#854F0B" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    Adaugă
+  </button>
+  <div class="dd-menu" id="dd-{{ curs.id }}" role="menu" aria-label="Opțiuni adăugare">
+    <a class="dd-item" role="menuitem" href="{% url 'profesor_curs_detail' curs.id %}#lectii" onclick="toggleDD('dd-{{ curs.id }}')">
+      <div class="dd-icon" style="background:#E6F1FB;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3l9 4-9 4-9-4 9-4z" stroke="#185FA5" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 11l9 4 9-4M3 16l9 4 9-4" stroke="#185FA5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      Lecții și materiale
+    </a>
+    <button class="dd-item" role="menuitem" onclick="deschideModalAssignment('{{ curs.id }}', '{{ curs.titlu|escapejs }}'); toggleDD('dd-{{ curs.id }}')">
+      <div class="dd-icon" style="background:#FCEBEB;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" stroke="#A32D2D" stroke-width="1.5"/><path d="M7 9h10M7 13h6" stroke="#A32D2D" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      Assignment nou
+    </button>
+    <a class="dd-item" role="menuitem" href="{% url 'creeaza_test' curs.id %}" onclick="toggleDD('dd-{{ curs.id }}')">
+      <div class="dd-icon" style="background:#EDE9FE;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" stroke="#5B21B6" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </div>
+      Test nou
+    </a>
+    <button class="dd-item" role="menuitem" onclick="deschideModalAnunt('{{ curs.id }}', '{{ curs.titlu|escapejs }}'); toggleDD('dd-{{ curs.id }}')">
+      <div class="dd-icon" style="background:#FAEEDA;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 4L6 8H4a1 1 0 00-1 1v6a1 1 0 001 1h2l1.5 4h2L8 16l10 4V4z" stroke="#854F0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      Anunț nou
+    </button>
+    <a class="dd-item" role="menuitem" href="{% url 'forum_curs' curs.id %}" onclick="toggleDD('dd-{{ curs.id }}')">
+      <div class="dd-icon" style="background:#FFF7ED;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M7 8h10M7 12h6M21 12c0 4.4-4 8-9 8-1.1 0-2.1-.2-3-.5L4 21l1.5-3.7C4.6 15.9 4 14 4 12c0-4.4 4-8 9-8s8 3.6 8 8z" stroke="#9A3412" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      Forum curs
+    </a>
+  </div>
+</div>
+      <svg class="curs-chev" id="chev-{{ curs.id }}" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="curs-body" id="body-{{ curs.id }}">
+
+    <div class="sectiune">
+      <div class="sect-head" onclick="toggleSect('lect-{{ curs.id }}')" aria-expanded="false">
+        <div class="sect-icon" style="background:#E6F1FB;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 3l9 4-9 4-9-4 9-4z" stroke="#185FA5" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 11l9 4 9-4M3 16l9 4 9-4" stroke="#185FA5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <span class="sect-titlu">Lecții</span>
+        <span class="sect-count">{{ curs.lectii.count }} lecții</span>
+        <svg class="sect-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="sect-body" id="lect-{{ curs.id }}">
+        {% for lectie in curs.lectii.all %}
+        <div class="item-row">
+          <div style="flex:1;">
+            <p style="font-size:0.875rem; font-weight:500; margin:0 0 1px;">{{ lectie.titlu }}</p>
+            <p style="font-size:0.75rem; color:var(--muted); margin:0;">{{ lectie.materiale.count }} material{% if lectie.materiale.count != 1 %}e{% endif %}</p>
+          </div>
+          <a href="{% url 'lectie' curs.id lectie.id %}"    
+         class="btn-icon" title="Gestionează materiale" aria-label="Gestionează materiale pentru {{ lectie.titlu }}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="sectiune">
+      <div class="sect-head" onclick="toggleSect('anunt-{{ curs.id }}')" aria-expanded="false">
+        <div class="sect-icon" style="background:#FAEEDA;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M18 4L6 8H4a1 1 0 00-1 1v6a1 1 0 001 1h2l1.5 4h2L8 16l10 4V4z" stroke="#854F0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <span class="sect-titlu">Anunțuri</span>
+        <span class="sect-count">{{ curs.anunturi.count }} anunț{% if curs.anunturi.count != 1 %}uri{% endif %}</span>
+        <svg class="sect-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="sect-body" id="anunt-{{ curs.id }}">
+        {% for anunt in curs.anunturi.all %}
+        <div class="item-row">
+          <div style="flex:1;">
+            <p style="font-size:0.875rem; font-weight:500; margin:0 0 1px;">{{ anunt.titlu }}</p>
+            <p style="font-size:0.75rem; color:var(--muted); margin:0;">{{ anunt.creat_la|date:"d M Y, H:i" }}</p>
+          </div>
+          <form method="post" action="{% url 'anunt_sterge' anunt.id %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn-icon" title="Șterge anunț" aria-label="Șterge anunțul {{ anunt.titlu }}" onclick="return confirm('Ștergi anunțul?')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </form>
+        </div>
+        {% empty %}
+        <p class="empty-msg">Niciun anunț publicat încă.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="sectiune">
+      <div class="sect-head" onclick="toggleSect('assign-{{ curs.id }}')" aria-expanded="false">
+        <div class="sect-icon" style="background:#FCEBEB;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" stroke="#A32D2D" stroke-width="1.5"/><path d="M7 9h10M7 13h6" stroke="#A32D2D" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <span class="sect-titlu">Assignments</span>
+        <span class="sect-count">{{ curs.assignments.count }} assignment{% if curs.assignments.count != 1 %}s{% endif %}</span>
+        <svg class="sect-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="sect-body" id="assign-{{ curs.id }}">
+        {% for assignment in curs.assignments.all %}
+        <div class="item-row">
+          <div style="flex:1;">
+            <p style="font-size:0.875rem; font-weight:500; margin:0 0 1px;">{{ assignment.titlu }}</p>
+            <p style="font-size:0.75rem; color:var(--muted); margin:0;">
+              {% if assignment.deadline %}Deadline: {{ assignment.deadline|date:"d M Y" }} · {% endif %}{{ assignment.submisii.count }} predări
+            </p>
+          </div>
+          {% if assignment.fisier %}
+          <a href="{{ assignment.fisier.url }}" download class="btn-icon" title="Descarcă fișier" aria-label="Descarcă fișierul assignment-ului">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v13M7 11l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </a>
+          {% endif %}
+          <form method="post" action="{% url 'assignment_sterge' assignment.id %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn-icon" title="Șterge assignment" aria-label="Șterge {{ assignment.titlu }}" onclick="return confirm('Ștergi acest assignment?')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </form>
+        </div>
+        {% empty %}
+        <p class="empty-msg">Niciun assignment adăugat încă.</p>
+        {% endfor %}
+      </div>
+    </div>
+<div class="sectiune">
+  <div class="sect-head" onclick="toggleSect('teste-{{ curs.id }}')" aria-expanded="false">
+    <div class="sect-icon" style="background:#EDE9FE;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" stroke="#5B21B6" stroke-width="1.5" stroke-linecap="round"/></svg>
+    </div>
+    <span class="sect-titlu">Teste</span>
+    <span class="sect-count">{{ curs.teste_profesor.count }} test{% if curs.teste_profesor.count != 1 %}e{% endif %}</span>
+    <svg class="sect-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="sect-body" id="teste-{{ curs.id }}">
+    {% for test in curs.teste_profesor.all %}
+    <div class="item-row">
+      <div style="flex:1;">
+        <p style="font-size:0.875rem; font-weight:500; margin:0 0 1px;">{{ test.titlu }}</p>
+        <p style="font-size:0.75rem; color:var(--muted); margin:0;">
+          {{ test.creat_la|date:"d M Y" }}{% if test.descriere %} · {{ test.descriere|truncatechars:50 }}{% endif %}
+        </p>
+      </div>
+      <a href="{{ test.fisier.url }}" download class="btn-icon" title="Descarcă test" aria-label="Descarcă testul {{ test.titlu }}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v13M7 11l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 20h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      </a>
+      <form method="post" action="{% url 'sterge_test_profesor' test.id %}" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit" class="btn-icon" title="Șterge test" aria-label="Șterge testul {{ test.titlu }}" onclick="return confirm('Ștergi acest test?')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </form>
+    </div>
+    {% empty %}
+    <p class="empty-msg">Niciun test adăugat încă.</p>
+    {% endfor %}
+  </div>
+</div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+
+<!-- Modal Anunț -->
+<div id="modal-anunt" role="dialog" aria-modal="true" aria-labelledby="modal-anunt-titlu"
+  style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:24px; width:420px; max-width:90vw; border:1px solid var(--border);">
+    <h3 id="modal-anunt-titlu" style="margin:0 0 4px; font-size:1rem;">Anunț nou</h3>
+    <p id="modal-anunt-curs" style="font-size:0.78rem; color:var(--muted); margin:0 0 16px;"></p>
+    <form id="form-anunt" method="post" action="">
+      {% csrf_token %}
+      <input type="text" name="titlu" id="anunt-titlu" placeholder="Titlu anunț *" required
+        style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; margin-bottom:10px;">
+      <textarea name="text" id="anunt-text" placeholder="Textul anunțului..." rows="4" required
+        style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; resize:vertical; margin-bottom:14px;"></textarea>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" onclick="inchideModal('modal-anunt')" class="btn" style="padding:8px 18px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Publică</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Assignment -->
+<div id="modal-assignment" role="dialog" aria-modal="true" aria-labelledby="modal-assign-titlu"
+  style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:24px; width:460px; max-width:90vw; border:1px solid var(--border);">
+    <h3 id="modal-assign-titlu" style="margin:0 0 4px; font-size:1rem;">Assignment nou</h3>
+    <p id="modal-assign-curs" style="font-size:0.78rem; color:var(--muted); margin:0 0 16px;"></p>
+    <form id="form-assignment" method="post" action="" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="text" name="titlu" placeholder="Titlu assignment *" required
+        style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; margin-bottom:10px;">
+      <textarea name="descriere" placeholder="Descriere / cerințe..." rows="3"
+        style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; resize:vertical; margin-bottom:10px;"></textarea>
+      <div style="display:flex; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:160px;">
+          <label style="font-size:0.75rem; color:var(--muted); display:block; margin-bottom:4px;">Deadline (opțional)</label>
+          <input type="datetime-local" name="deadline"
+            style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem;">
+        </div>
+        <div style="flex:1; min-width:160px;">
+          <label style="font-size:0.75rem; color:var(--muted); display:block; margin-bottom:4px;">Fișier (opțional)</label>
+          <input type="file" name="fisier" style="width:100%; font-size:0.82rem; padding:6px 0; color:var(--text);">
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" onclick="inchideModal('modal-assignment')" class="btn" style="padding:8px 18px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Publică</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Test -->
+<div id="modal-test" role="dialog" aria-modal="true" aria-labelledby="modal-test-titlu"
+  style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:24px; width:460px; max-width:90vw; border:1px solid var(--border);">
+    <h3 id="modal-test-titlu" style="margin:0 0 4px; font-size:1rem;">Test nou</h3>
+    <p id="modal-test-curs" style="font-size:0.78rem; color:var(--muted); margin:0 0 16px;"></p>
+    <form id="form-test" method="post" action="{% url 'adauga_test_profesor' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="curs_id" id="test-curs-id">
+      <input type="text" name="titlu" placeholder="Titlu test *" required
+        style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; margin-bottom:10px;">
+      <textarea name="descriere" placeholder="Descriere / instrucțiuni..." rows="3"
+        style="width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-size:0.875rem; resize:vertical; margin-bottom:10px;"></textarea>
+      <div style="margin-bottom:10px;">
+        <label style="font-size:0.75rem; color:var(--muted); display:block; margin-bottom:4px;">Fișier test (PDF/DOCX) *</label>
+        <input type="file" name="fisier" accept=".pdf,.docx" required
+          style="width:100%; font-size:0.82rem; padding:6px 0; color:var(--text);">
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" onclick="inchideModal('modal-test')" class="btn" style="padding:8px 18px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Publică</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+
+<style>
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.curs-card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.curs-head{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;transition:background .15s;user-select:none;}
+.curs-head:hover{background:var(--bg);}
+.curs-chev{color:var(--muted);transition:transform .25s ease;flex-shrink:0;}
+.curs-chev.open{transform:rotate(180deg);}
+.curs-body{border-top:1px solid var(--border);overflow:hidden;max-height:0;transition:max-height .32s cubic-bezier(0.4,0,0.2,1);}
+.sect-body{overflow:hidden;max-height:0;transition:max-height .25s cubic-bezier(0.4,0,0.2,1), padding .25s ease;padding:0 18px;}
+.sectiune{border-bottom:1px solid var(--border);}
+.sectiune:last-child{border-bottom:none;}
+.sect-head{display:flex;align-items:center;gap:10px;padding:11px 18px;cursor:pointer;transition:background .15s;user-select:none;}
+.sect-head:hover{background:var(--bg);}
+.sect-icon{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sect-titlu{font-size:0.875rem;font-weight:600;flex:1;color:var(--text);}
+.sect-count{font-size:0.75rem;color:var(--muted);}
+.sect-chev{color:var(--muted);transition:transform .2s ease;flex-shrink:0;}
+.sect-chev.open{transform:rotate(180deg);}
+.item-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:0.5px solid var(--border);}
+.item-row:last-child{border-bottom:none;}
+.btn-icon{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);text-decoration:none;transition:background .15s,color .15s;}
+.btn-icon:hover{background:var(--border);color:var(--text);}
+.btn-add{display:inline-flex;align-items:center;gap:5px;font-size:0.78rem;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #EF9F27;background:#FAEEDA;color:#854F0B;cursor:pointer;transition:background .15s;position:relative;}
+.btn-add:hover{background:#FAC775;}
+.dd-menu{position:absolute;top:calc(100% + 6px);right:0;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.1);z-index:100;min-width:190px;overflow:hidden;display:none;opacity:0;transform:translateY(-6px);transition:opacity .18s ease,transform .18s ease;}
+.dd-menu.open{display:block;opacity:1;transform:translateY(0);}
+.dd-item{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;transition:background .15s;font-size:0.875rem;color:var(--text);background:none;border:none;width:100%;text-align:left;text-decoration:none;}
+.dd-item:hover{background:var(--bg);}
+.dd-icon{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.empty-msg{font-size:0.8rem;color:var(--muted);text-align:center;padding:12px 0;margin:0;}
+.filter-btn{font-size:0.75rem;padding:3px 12px;border-radius:999px;border:1px solid var(--border);background:transparent;cursor:pointer;color:var(--muted);transition:all .15s;}
+.filter-btn.on{background:#FAEEDA;border-color:#EF9F27;color:#854F0B;font-weight:600;}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduce-motion) .curs-card{animation:fadeUp .3s ease both;}
+  body:not(.reduce-motion) .curs-card:nth-child(1){animation-delay:.05s}
+  body:not(.reduce-motion) .curs-card:nth-child(2){animation-delay:.1s}
+  body:not(.reduce-motion) .curs-card:nth-child(3){animation-delay:.15s}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+}
+</style>
+
+<script>
+{% if user.reduce_motion %}document.body.classList.add('reduce-motion');{% endif %}
+
+function toggleCurs(id) {
+  const body = document.getElementById('body-' + id);
+  const chev = document.getElementById('chev-' + id);
+  if (!body) return;
+  if (body.classList.contains('open')) {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    requestAnimationFrame(() => { body.style.maxHeight = '0'; });
+    body.classList.remove('open');
+    if(chev) chev.classList.remove('open');
+  } else {
+    body.classList.add('open');
+    body.style.maxHeight = body.scrollHeight + 'px';
+body.addEventListener('transitionend', (e) => { 
+  if(e.propertyName === 'max-height' && body.classList.contains('open')) {
+    body.style.maxHeight = 'none'; 
+  }
+}, { once: true });
+    if(chev) chev.classList.add('open');
+  }
+}
+
+function toggleSect(id) {
+  const body = document.getElementById(id);
+  if (!body) return;
+  const head = body.previousElementSibling;
+  const chev = head?.querySelector('.sect-chev');
+  if (body.classList.contains('open')) {
+    body.style.maxHeight = body.scrollHeight + 'px';
+    requestAnimationFrame(() => { body.style.maxHeight = '0'; body.style.padding = '0 18px'; });
+    body.classList.remove('open');
+    if(chev) chev.classList.remove('open');
+    if(head) head.setAttribute('aria-expanded', 'false');
+  } else {
+    body.classList.add('open');
+    body.style.maxHeight = body.scrollHeight + 'px';
+    body.style.padding = '0 18px 10px';
+body.addEventListener('transitionend', (e) => { 
+  if(e.propertyName === 'max-height' && body.classList.contains('open')) {
+    body.style.maxHeight = 'none'; 
+  }
+}, { once: true });
+    if(chev) chev.classList.add('open');
+    if(head) head.setAttribute('aria-expanded', 'true');
+  }
+}
+
+function toggleDD(id) {
+  document.querySelectorAll('.dd-menu').forEach(d => { if(d.id !== id) d.classList.remove('open'); });
+  const dd = document.getElementById(id);
+  if(!dd) return;
+  const cursId = id.replace('dd-', '');
+  const body = document.getElementById('body-' + cursId);
+  if(body && !body.classList.contains('open')) toggleCurs(cursId);
+  dd.classList.toggle('open');
+}
+
+document.addEventListener('click', e => {
+  if(!e.target.closest('.btn-add')) document.querySelectorAll('.dd-menu').forEach(d => d.classList.remove('open'));
+});
+
+function deschideModalAnunt(cursId, cursTitlu) {
+  document.getElementById('form-anunt').action = '/profesor/anunt/creeaza/' + cursId + '/';
+  document.getElementById('modal-anunt-curs').textContent = cursTitlu;
+  document.getElementById('anunt-titlu').value = '';
+  document.getElementById('anunt-text').value = '';
+  const modal = document.getElementById('modal-anunt');
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('anunt-titlu').focus(), 50);
+}
+
+function deschideModalAssignment(cursId, cursTitlu) {
+  document.getElementById('form-assignment').action = '/profesor/assignment/creeaza/' + cursId + '/';
+  document.getElementById('modal-assign-curs').textContent = cursTitlu;
+  const modal = document.getElementById('modal-assignment');
+  modal.style.display = 'flex';
+  setTimeout(() => modal.querySelector('input[name="titlu"]').focus(), 50);
+}
+
+function deschideModalTest(cursId, cursTitlu) {
+  document.getElementById('test-curs-id').value = cursId;
+  document.getElementById('modal-test-curs').textContent = 'Curs: ' + cursTitlu;
+  const modal = document.getElementById('modal-test');
+  modal.style.display = 'flex';
+  setTimeout(() => modal.querySelector('input[name="titlu"]').focus(), 50);
+}
+
+function inchideModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+['modal-anunt', 'modal-assignment'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if(e.target === this) inchideModal(id);
+  });
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') {
+    inchideModal('modal-anunt');
+    inchideModal('modal-assignment');
+  }
+});
+
+function filtreazaIntrebari(tip) {
+  document.querySelectorAll('#filter-toate, #filter-nerezolvate').forEach(b => b.classList.remove('on'));
+  document.getElementById('filter-' + tip).classList.add('on');
+  document.querySelectorAll('[data-rezolvata]').forEach(card => {
+    if(tip === 'toate') card.style.display = '';
+    else card.style.display = card.dataset.rezolvata === 'false' ? '' : 'none';
+  });
+}
+
+function raspunde(intrebareId) {
+  const textarea = document.getElementById('r-text-' + intrebareId);
+  const err = document.getElementById('r-err-' + intrebareId);
+  const text = textarea?.value.trim();
+  if(!text) { err.textContent = 'Scrie un răspuns.'; err.style.display = 'block'; return; }
+  err.style.display = 'none';
+  fetch('/profesor/intrebare/' + intrebareId + '/raspunde/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+    body: JSON.stringify({text: text})
+  }).then(r => r.json()).then(d => {
+    if(d.ok) {
+      const raspunsText = textarea.value.trim();
+      const card = document.getElementById('intrebare-' + intrebareId);
+      if(card) {
+        const formArea = textarea.closest('div');
+        formArea.innerHTML = '<div style="margin-top:8px;padding:10px 12px;background:#EAF3DE;border-radius:8px;border-left:2px solid #3B6D11;"><p style="font-size:0.75rem;font-weight:600;color:#27500A;margin:0 0 3px;">Răspunsul tău</p><p style="font-size:0.875rem;color:#173404;margin:0;line-height:1.5;">' + raspunsText.replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</p></div><p style="font-size:0.75rem;color:#16a34a;font-weight:600;margin:8px 0 0;">✓ Răspuns trimis</p>';
+        card.dataset.rezolvata = 'true';
+      }
+    } else { err.textContent = 'Eroare.'; err.style.display = 'block'; }
+  }).catch(() => { err.textContent = 'Eroare conexiune.'; err.style.display = 'block'; });
+}
+
+document.addEventListener('DOMContentLoaded', () => {});
+
+let profFiltruActiv = '';
+
+function setProfFilter(btn) {
+  document.querySelectorAll('.prof-filter').forEach(b => {
+    b.style.background = 'var(--card)';
+    b.style.color = 'var(--text)';
+    b.classList.remove('activ');
+  });
+  btn.style.background = 'var(--primary)';
+  btn.style.color = '#111';
+  btn.classList.add('activ');
+  profFiltruActiv = btn.dataset.an;
+  aplicaProfFiltru();
+}
+
+function aplicaProfFiltru() {
+  const search = (document.getElementById('search-prof')?.value || '').toLowerCase().trim();
+  const sort = document.getElementById('sort-prof')?.value || 'default';
+  const cards = Array.from(document.querySelectorAll('.curs-card'));
+  const container = cards[0]?.parentElement;
+
+  let vizibile = cards.filter(card => {
+    const titlu = card.dataset.titlu || '';
+    const an = card.dataset.an || '';
+    const semestru = card.dataset.semestru || '';
+    const matchSearch = !search || titlu.includes(search);
+    let matchFiltru = true;
+    if (profFiltruActiv === 'sem1') matchFiltru = semestru === '1';
+    else if (profFiltruActiv === 'sem2') matchFiltru = semestru === '2';
+    else if (profFiltruActiv) matchFiltru = an === profFiltruActiv;
+    const vizibil = matchSearch && matchFiltru;
+    card.style.display = vizibil ? 'block' : 'none';
+    return vizibil;
+  });
+
+  if (sort !== 'default' && container) {
+    vizibile.sort((a, b) => {
+      if (sort === 'alfa') return (a.dataset.titlu || '').localeCompare(b.dataset.titlu || '');
+      if (sort === 'an') return parseInt(a.dataset.an || 0) - parseInt(b.dataset.an || 0);
+      if (sort === 'semestru') return parseInt(a.dataset.semestru || 0) - parseInt(b.dataset.semestru || 0);
+      return 0;
+    });
+    vizibile.forEach(card => container.appendChild(card));
+  }
+
+  const noResults = document.getElementById('prof-no-results');
+  if (noResults) noResults.style.display = vizibile.length === 0 ? 'block' : 'none';
+}
+
+document.getElementById('search-prof')?.addEventListener('input', aplicaProfFiltru);
+document.getElementById('sort-prof')?.addEventListener('change', aplicaProfFiltru);
+
+</script>
+
+{% endblock %}

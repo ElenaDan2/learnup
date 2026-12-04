@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Profilul meu — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;font-size:0.875rem;color:var(--muted);">
+    <li><a href="{% url 'dashboard' %}" style="color:var(--muted);text-decoration:none;">Dashboard</a></li>
+    <li aria-hidden="true">›</li>
+    <li aria-current="page" style="color:var(--text);font-weight:600;">Profilul meu</li>
+  </ol>
+</nav>
+
+{% if messages %}
+{% for message in messages %}
+<div role="alert" aria-live="polite" style="margin-bottom:16px;padding:12px 16px;border-radius:10px;font-size:0.9rem;
+  {% if message.tags == 'error' %}background:rgba(220,38,38,0.08);border:1px solid rgba(220,38,38,0.2);color:#dc2626;
+  {% else %}background:rgba(22,163,74,0.08);border:1px solid rgba(22,163,74,0.2);color:#16a34a;{% endif %}">
+  {{ message }}
+</div>
+{% endfor %}
+{% endif %}
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <div style="width:56px;height:56px;border-radius:50%;background:rgba(245,158,11,0.12);border:2px solid rgba(245,158,11,0.3);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:#f59e0b;" aria-hidden="true">
+      {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+    </div>
+    <div>
+      <h1 style="margin:0;font-size:1.2rem;font-weight:700;">{{ user.first_name }} {{ user.last_name }}</h1>
+      <p style="margin:4px 0 0;font-size:0.85rem;color:var(--muted);">{{ user.email }}</p>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+        <span style="background:rgba(22,163,74,0.1);color:#166534;border-radius:999px;padding:2px 10px;font-size:0.75rem;font-weight:600;">Activ</span>
+        <span style="background:rgba(59,130,246,0.1);color:#1e40af;border-radius:999px;padding:2px 10px;font-size:0.75rem;font-weight:600;">Student</span>
+      </div>
+    </div>
+  </div>
+  <div style="text-align:right;">
+    <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">An universitar</div>
+    <div style="font-size:1rem;font-weight:700;margin-top:2px;">2025 — 2026</div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <h2 style="margin:0 0 14px;font-size:0.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;">Informații academice</h2>
+  {% if user.universitate %}
+  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span style="color:var(--muted);">Universitate</span>
+    <span style="font-weight:600;">{{ user.universitate.nume }}</span>
+  </div>
+  {% endif %}
+  {% if user.grupa %}
+  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span style="color:var(--muted);">Facultate</span>
+    <span style="font-weight:600;">{{ user.grupa.specializare.facultate.nume }}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span style="color:var(--muted);">Specializare</span>
+    <span style="font-weight:600;">{{ user.grupa.specializare.nume }} · {{ user.grupa.specializare.get_tip_display }} · {{ user.grupa.specializare.get_forma_display }}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span style="color:var(--muted);">Grupă</span>
+    <span style="font-weight:600;">{{ user.grupa.nume }} · Anul {{ user.grupa.an_studiu }}</span>
+  </div>
+  {% endif %}
+  {% if user.universitate %}
+  <div style="display:flex;justify-content:space-between;padding:9px 0;font-size:0.9rem;">
+    <span style="color:var(--muted);">Abonament platformă</span>
+    <span style="background:rgba(59,130,246,0.1);color:#1e40af;border-radius:999px;padding:2px 10px;font-size:0.75rem;font-weight:600;">{{ user.universitate.get_tip_abonament_display }}</span>
+  </div>
+  {% endif %}
+  <p style="margin:12px 0 0;font-size:0.78rem;color:var(--muted);background:var(--bg);border-radius:8px;padding:8px 12px;">
+    Datele academice sunt furnizate de universitate. Pentru modificări contactează secretariatul.
+  </p>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <h2 style="margin:0 0 14px;font-size:0.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;">Activitate pe platformă</h2>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;">
+    <div style="background:var(--bg);border-radius:8px;padding:14px 10px;text-align:center;">
+      <div style="font-size:1.6rem;font-weight:700;">{{ cursuri_active }}</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">Cursuri înscrise</div>
+    </div>
+    <div style="background:var(--bg);border-radius:8px;padding:14px 10px;text-align:center;">
+      <div style="font-size:1.6rem;font-weight:700;">{{ lectii_completate }}</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">Lecții finalizate</div>
+    </div>
+    <div style="background:var(--bg);border-radius:8px;padding:14px 10px;text-align:center;">
+      <div style="font-size:1.6rem;font-weight:700;">{{ progres_procent }}%</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">Progres mediu</div>
+    </div>
+  </div>
+  <div style="font-size:0.82rem;color:var(--muted);margin-bottom:5px;">Progres general</div>
+  <div style="background:var(--border);border-radius:999px;height:6px;" role="progressbar" aria-valuenow="{{ progres_procent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progres general {{ progres_procent }}%">
+    <div style="background:#f59e0b;height:6px;border-radius:999px;width:{{ progres_procent }}%;transition:width 0.6s ease;"></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:0.75rem;color:var(--muted);">
+    <span>0%</span><span>{{ progres_procent }}% completat</span><span>100%</span>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <h2 style="margin:0 0 14px;font-size:0.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;">Preferințe accesibilitate</h2>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span>Font mărit</span>
+    <span style="font-size:0.82rem;color:var(--muted);">{% if user.font_mare %}Activ{% else %}Inactiv{% endif %}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span>Contrast ridicat</span>
+    <span style="font-size:0.82rem;color:var(--muted);">{% if user.contrast_ridicat %}Activ{% else %}Inactiv{% endif %}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span>Reduce animații</span>
+    <span style="font-size:0.82rem;color:var(--muted);">{% if user.reduce_motion %}Activ{% else %}Inactiv{% endif %}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span>Font OpenDyslexic</span>
+    <span style="font-size:0.82rem;color:var(--muted);">{% if user.font_opendyslexic %}Activ{% else %}Inactiv{% endif %}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:0.9rem;">
+    <span>Filtru daltonism</span>
+    <span style="font-size:0.82rem;color:var(--muted);">{% if user.mod_daltonism %}{{ user.mod_daltonism|capfirst }}{% else %}Inactiv{% endif %}</span>
+  </div>
+  <a href="{% url 'preferinte' %}" class="btn btn-primary" style="display:block;text-align:center;margin-top:14px;text-decoration:none;">Modifică preferințele de accesibilitate</a>
+</div>
+
+{% if user.profil_accesibilitate %}
+<div class="card" style="margin-bottom:16px;">
+  <h2 style="margin:0 0 14px;font-size:0.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;">Profil de accesibilitate</h2>
+  <p style="font-size:0.78rem;color:var(--muted);margin:0 0 12px;font-style:italic;">Setat de administrația universității pe baza documentelor oficiale.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:{% if user.note_accesibilitate %}12px{% else %}0{% endif %};">
+    {% for p in user.profil_accesibilitate %}
+    <span style="background:rgba(245,158,11,0.12);color:#92400e;border-radius:8px;padding:4px 12px;font-size:0.8rem;font-weight:600;">{% if p == "adhd" %}ADHD / Dificultăți de atenție{% elif p == "dislexie" %}Dislexie{% elif p == "deficiente_vizuale" %}Deficiențe vizuale{% elif p == "dificultati_cognitive" %}Dificultăți cognitive{% else %}{{ p }}{% endif %}</span>
+    {% endfor %}
+  </div>
+  {% if user.note_accesibilitate %}
+  <p style="font-size:0.82rem;color:var(--text);margin:0;"><strong>Note:</strong> {{ user.note_accesibilitate }}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin:0 0 14px;font-size:0.75rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;">Cont și securitate</h2>
+  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span style="color:var(--muted);">Email</span>
+    <span style="font-weight:600;">{{ user.email }}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.9rem;">
+    <span style="color:var(--muted);">Cont creat</span>
+    <span style="color:var(--muted);">{{ user.date_joined|date:"d F Y" }}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:0.9rem;">
+    <span style="color:var(--muted);">Parolă</span>
+    <button onclick="document.getElementById('form-parola').style.display='block';this.style.display='none';"
+            class="btn" style="font-size:0.82rem;padding:5px 14px;">Schimbă parola</button>
+  </div>
+  <div id="form-parola" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="schimba_parola">
+      <div style="margin-bottom:10px;">
+        <label for="parola_noua" style="font-size:0.82rem;color:var(--muted);display:block;margin-bottom:4px;">Parolă nouă</label>
+        <input type="password" id="parola_noua" name="parola_noua" required minlength="8" style="width:100%;" placeholder="Minim 8 caractere">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="parola_confirm" style="font-size:0.82rem;color:var(--muted);display:block;margin-bottom:4px;">Confirmă parola</label>
+        <input type="password" id="parola_confirm" name="parola_confirm" required minlength="8" style="width:100%;" placeholder="Repetă parola nouă">
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="submit" class="btn btn-primary" style="flex:1;">Salvează parola</button>
+        <button type="button" onclick="document.getElementById('form-parola').style.display='none';document.querySelector('[onclick*=form-parola]').style.display='';" class="btn">Anulează</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

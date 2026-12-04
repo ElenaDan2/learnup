@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Rezultate test — {{ test.titlu }} — LearnUp{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:20px;">
+  <a href="{% url 'profesor_curs_detail' curs.id %}#assignments"
+     style="color:var(--muted); text-decoration:none; font-size:0.875rem;">← Înapoi la curs</a>
+  <h1 style="font-size:1.5rem; font-weight:700; margin:10px 0 4px;">{{ test.titlu }}</h1>
+  <p style="color:var(--muted); font-size:0.875rem; margin:0;">
+    {{ curs.titlu }} · {{ test.intrebari.count }} întrebări{% if test.deadline %} · Deadline: {{ test.deadline|date:"d M Y, H:i" }}{% endif %}
+  </p>
+  <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="{% url 'profesor_test_export_note' test.id %}"
+       class="btn btn-primary"
+       style="font-size:0.82rem; padding:7px 14px; text-decoration:none;">
+      Export note
+    </a>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:18px;">
+  <div class="card" style="text-align:center; padding:14px;"><div style="font-size:1.5rem; font-weight:800;">{{ nr_studenti }}</div><div style="font-size:0.75rem; color:var(--muted);">Studenți</div></div>
+  <div class="card" style="text-align:center; padding:14px;"><div style="font-size:1.5rem; font-weight:800; color:#166534;">{{ nr_sustinute }}</div><div style="font-size:0.75rem; color:var(--muted);">Au susținut</div></div>
+  <div class="card" style="text-align:center; padding:14px;"><div style="font-size:1.5rem; font-weight:800; color:#991B1B;">{{ nr_nesustinute }}</div><div style="font-size:0.75rem; color:var(--muted);">Nu au susținut</div></div>
+  <div class="card" style="text-align:center; padding:14px;"><div style="font-size:1.5rem; font-weight:800; color:#92400E;">{{ nr_nenotate }}</div><div style="font-size:0.75rem; color:var(--muted);">De notat</div></div>
+</div>
+
+<div class="card" style="margin-bottom:14px; padding:14px;">
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <input id="cautare-studenti-test" type="text" placeholder="Caută student după nume sau email..."
+           oninput="filtreazaTest()"
+           style="flex:1; min-width:240px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text);">
+    <button type="button" class="btn filtru-test-btn" data-filtru="toate" onclick="seteazaFiltruTest('toate')">Toți</button>
+    <button type="button" class="btn filtru-test-btn" data-filtru="nenotat" onclick="seteazaFiltruTest('nenotat')">Nenotate</button>
+    <button type="button" class="btn filtru-test-btn" data-filtru="notat" onclick="seteazaFiltruTest('notat')">Notate</button>
+    <button type="button" class="btn filtru-test-btn" data-filtru="sustinut" onclick="seteazaFiltruTest('sustinut')">Susținute</button>
+    <button type="button" class="btn filtru-test-btn" data-filtru="nesustinut" onclick="seteazaFiltruTest('nesustinut')">Nesusținute</button>
+  </div>
+</div>
+
+<div style="display:flex; flex-direction:column; gap:10px;">
+  {% for student in studenti %}
+  <div class="card rand-test" data-status="{{ student.status_test }}" data-search="{{ student.get_full_name|lower }} {{ student.email|lower }}" style="padding:14px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:250px;">
+        <p style="margin:0 0 4px; font-weight:700; font-size:0.92rem;">{{ student.get_full_name }}</p>
+        <p style="margin:0; font-size:0.76rem; color:var(--muted);">{{ student.email }}{% if student.grupa %} · {{ student.grupa }}{% endif %}</p>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        {% if student.status_test == "nesustinut" %}
+          <span style="padding:5px 10px; border-radius:999px; background:#FEE2E2; color:#991B1B; font-size:0.75rem; font-weight:700;">Nu a susținut</span>
+        {% else %}
+          <span style="padding:5px 10px; border-radius:999px; background:#DCFCE7; color:#166534; font-size:0.75rem; font-weight:700;">A susținut</span>
+          <span style="padding:5px 10px; border-radius:999px; background:#DCFCE7; color:#166534; font-size:0.75rem; font-weight:700;">Corecte: {{ student.rezultat_test.nr_corecte }}/{{ student.rezultat_test.nr_total }}</span>
+          <span style="padding:5px 10px; border-radius:999px; background:#FEE2E2; color:#991B1B; font-size:0.75rem; font-weight:700;">Greșite: {{ student.rezultat_test.nr_gresite }}</span>
+          <span style="padding:5px 10px; border-radius:999px; background:#FAEEDA; color:#92400E; font-size:0.75rem; font-weight:700;">Notă sugerată: {{ student.rezultat_test.nota_sugerata }}</span>
+          {% if student.rezultat_test.nota %}
+            <span style="padding:5px 10px; border-radius:999px; background:#E0E7FF; color:#3730A3; font-size:0.75rem; font-weight:700;">Notă finală: {{ student.rezultat_test.nota }}</span>
+          {% else %}
+            <span style="padding:5px 10px; border-radius:999px; background:#FEF3C7; color:#92400E; font-size:0.75rem; font-weight:700;">Nenotat</span>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    {% if student.rezultat_test %}
+      <p style="margin:8px 0 0; font-size:0.76rem; color:var(--muted);">Trimis la {{ student.rezultat_test.completat_la|date:"d M Y, H:i" }}</p>
+
+      <details style="margin-top:12px;">
+        <summary style="cursor:pointer; font-weight:700; font-size:0.85rem;">Vezi detalii răspunsuri</summary>
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
+          {% for raspuns in student.rezultat_test.raspunsuri_afisare %}
+          <div style="background:var(--card); border:1px solid {% if raspuns.este_corect %}#86EFAC{% else %}#FCA5A5{% endif %}; border-radius:10px; padding:10px;">
+            <p style="margin:0 0 8px; font-size:0.82rem; font-weight:700;">{{ forloop.counter }}. {{ raspuns.intrebare.text }}</p>
+            {% if raspuns.este_corect %}
+              <p style="margin:0 0 8px; color:#166534; font-size:0.78rem; font-weight:700;">✓ Răspuns corect</p>
+            {% else %}
+              <p style="margin:0 0 8px; color:#991B1B; font-size:0.78rem; font-weight:700;">✕ Răspuns greșit</p>
+            {% endif %}
+            <p style="margin:0 0 6px; font-size:0.78rem;"><strong>Răspuns student:</strong>
+              {% for varianta in raspuns.variante_alese.all %}
+                <span style="display:inline-block; margin:2px 4px 2px 0; padding:3px 8px; border-radius:999px; background:{% if raspuns.este_corect %}#DCFCE7{% else %}#FEE2E2{% endif %}; color:{% if raspuns.este_corect %}#166534{% else %}#991B1B{% endif %};">{{ varianta.text }}</span>
+              {% empty %}
+                <span style="color:var(--muted);">Nu a răspuns.</span>
+              {% endfor %}
+            </p>
+            <p style="margin:0; font-size:0.78rem;"><strong>Răspuns corect:</strong>
+              {% for varianta in raspuns.intrebare.variante.all %}
+                {% if varianta.este_corecta %}<span style="display:inline-block; margin:2px 4px 2px 0; padding:3px 8px; border-radius:999px; background:#DCFCE7; color:#166534;">{{ varianta.text }}</span>{% endif %}
+              {% endfor %}
+            </p>
+          </div>
+          {% empty %}
+          <p style="font-size:0.8rem; color:var(--muted); margin:0;">Nu există răspunsuri salvate pentru acest student.</p>
+          {% endfor %}
+        </div>
+      </details>
+
+      {% if student.rezultat_test.nota %}
+        <div style="margin-top:14px; padding:10px 12px; border-radius:10px; background:#F8FAFC; border:1px solid var(--border); font-size:0.82rem; color:var(--muted);">
+          Evaluarea este finalizată și blocată. <strong style="color:var(--text);">Nota finală: {{ student.rezultat_test.nota }}</strong>{% if student.rezultat_test.feedback %} · Feedback: {{ student.rezultat_test.feedback }}{% endif %}
+        </div>
+      {% else %}
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:14px;">
+          <input id="nota-test-{{ student.rezultat_test.id }}" type="number" min="1" max="10" step="0.01" placeholder="Nota"
+                 style="width:90px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text);">
+          <button type="button" onclick="folosesteNotaSugerata({{ student.rezultat_test.id }}, '{{ student.rezultat_test.nota_sugerata }}')" class="btn" style="font-size:0.78rem; padding:8px 12px;">Folosește nota sugerată</button>
+          <input id="feedback-test-{{ student.rezultat_test.id }}" type="text" placeholder="Feedback pentru student"
+                 style="flex:1; min-width:220px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text);">
+          <button onclick="salveazaNotaTest({{ student.rezultat_test.id }})" class="btn btn-primary" style="font-size:0.78rem; padding:8px 14px;">Salvează nota</button>
+        </div>
+      {% endif %}
+    {% else %}
+      <p style="margin:12px 0 0; font-size:0.82rem; color:var(--muted);">Studentul nu a susținut încă testul.</p>
+    {% endif %}
+  </div>
+  {% empty %}
+  <div class="card" style="text-align:center; padding:32px; color:var(--muted);">Nu există studenți înrolați la acest curs.</div>
+  {% endfor %}
+</div>
+
+<script>
+let filtruTest = 'toate';
+function seteazaFiltruTest(f) {
+  filtruTest = f;
+  actualizeazaButoaneTest();
+  filtreazaTest();
+}
+function actualizeazaButoaneTest() {
+  document.querySelectorAll('.filtru-test-btn').forEach(btn => {
+    const activ = btn.dataset.filtru === filtruTest;
+    btn.classList.toggle('btn-primary', activ);
+    btn.style.fontWeight = activ ? '800' : '600';
+    btn.style.boxShadow = activ ? '0 0 0 2px rgba(245, 158, 11, .18)' : 'none';
+  });
+}
+function filtreazaTest() {
+  const q = (document.getElementById('cautare-studenti-test')?.value || '').toLowerCase();
+  document.querySelectorAll('.rand-test').forEach(row => {
+    const status = row.dataset.status;
+    const search = row.dataset.search || '';
+    const okStatus = filtruTest === 'toate' || status === filtruTest || (filtruTest === 'sustinut' && status !== 'nesustinut');
+    const okSearch = !q || search.includes(q);
+    row.style.display = okStatus && okSearch ? '' : 'none';
+  });
+}
+document.addEventListener('DOMContentLoaded', actualizeazaButoaneTest);
+function folosesteNotaSugerata(rezultatId, nota) {
+  const input = document.getElementById('nota-test-' + rezultatId);
+  if (input) input.value = String(nota).replace(',', '.');
+}
+function salveazaNotaTest(rezultatId) {
+  const nota = (document.getElementById('nota-test-' + rezultatId)?.value || '').replace(',', '.');
+  const feedback = document.getElementById('feedback-test-' + rezultatId)?.value || '';
+  if (!nota) {
+    alert('Introdu nota înainte de salvare.');
+    return;
+  }
+  fetch('/test/rezultat/' + rezultatId + '/noteaza/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({ nota: nota, feedback: feedback })
+  }).then(r => r.json()).then(data => {
+    if (data.ok) window.location.reload();
+    else alert(data.error || 'Nu s-a putut salva nota.');
+  }).catch(() => alert('Eroare la salvarea notei.'));
+}
+</script>
+{% endblock %}

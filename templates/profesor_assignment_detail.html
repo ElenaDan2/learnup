@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Predări — {{ assignment.titlu }} — LearnUp{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:20px;">
+  <a href="{% url 'profesor_curs_detail' curs.id %}#assignments"
+     style="color:var(--muted); text-decoration:none; font-size:0.875rem;">← Înapoi la curs</a>
+  <h1 style="font-size:1.5rem; font-weight:700; margin:10px 0 4px;">{{ assignment.titlu }}</h1>
+  <p style="color:var(--muted); font-size:0.875rem; margin:0;">
+    {{ curs.titlu }}{% if assignment.deadline %} · Deadline: {{ assignment.deadline|date:"d M Y, H:i" }}{% endif %}
+  </p>
+  <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+    <a href="{% url 'profesor_assignment_export_note' assignment.id %}"
+       class="btn btn-primary"
+       style="font-size:0.82rem; padding:7px 14px; text-decoration:none;">
+      Export note
+    </a>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:18px;">
+  <div class="card" style="text-align:center; padding:14px;"><div style="font-size:1.5rem; font-weight:800;">{{ nr_studenti }}</div><div style="font-size:0.75rem; color:var(--muted);">Studenți</div></div>
+  <div class="card" style="text-align:center; padding:14px;"><div style="font-size:1.5rem; font-weight:800; color:#166534;">{{ nr_predate }}</div><div style="font-size:0.75rem; color:var(--muted);">Au predat</div></div>
+  <div class="card" style="text-align:center; padding:14px;"><div style="font-size:1.5rem; font-weight:800; color:#991B1B;">{{ nr_nepredate }}</div><div style="font-size:0.75rem; color:var(--muted);">Nu au predat</div></div>
+  <div class="card" style="text-align:center; padding:14px;"><div style="font-size:1.5rem; font-weight:800; color:#92400E;">{{ nr_de_evaluat }}</div><div style="font-size:0.75rem; color:var(--muted);">De evaluat</div></div>
+</div>
+
+<div class="card" style="margin-bottom:14px; padding:14px;">
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <input id="cautare-studenti-assignment" type="text" placeholder="Caută student după nume sau email..."
+           oninput="filtreazaAssignment()"
+           style="flex:1; min-width:240px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg); color:var(--text);">
+    <button type="button" class="btn filtru-assignment-btn" data-filtru="toate" onclick="seteazaFiltruAssignment('toate')">Toți</button>
+    <button type="button" class="btn filtru-assignment-btn" data-filtru="de_evaluat" onclick="seteazaFiltruAssignment('de_evaluat')">De evaluat</button>
+    <button type="button" class="btn filtru-assignment-btn" data-filtru="evaluat" onclick="seteazaFiltruAssignment('evaluat')">Evaluate</button>
+    <button type="button" class="btn filtru-assignment-btn" data-filtru="nepredat" onclick="seteazaFiltruAssignment('nepredat')">Nepredate</button>
+  </div>
+</div>
+
+<div style="display:flex; flex-direction:column; gap:10px;">
+  {% for student in studenti %}
+  <div class="card rand-assignment" data-status="{{ student.status_assignment }}" data-search="{{ student.get_full_name|lower }} {{ student.email|lower }}" style="padding:14px;">
+    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:250px;">
+        <p style="margin:0 0 4px; font-weight:700; font-size:0.92rem;">{{ student.get_full_name }}</p>
+        <p style="margin:0; font-size:0.76rem; color:var(--muted);">{{ student.email }}{% if student.grupa %} · {{ student.grupa }}{% endif %}</p>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        {% if student.status_assignment == "nepredat" %}
+          <span style="padding:5px 10px; border-radius:999px; background:#FEE2E2; color:#991B1B; font-size:0.75rem; font-weight:700;">Nu a predat</span>
+        {% elif student.status_assignment == "de_evaluat" %}
+          <span style="padding:5px 10px; border-radius:999px; background:#DCFCE7; color:#166534; font-size:0.75rem; font-weight:700;">A predat</span>
+          <span style="padding:5px 10px; border-radius:999px; background:#FEF3C7; color:#92400E; font-size:0.75rem; font-weight:700;">De evaluat</span>
+        {% else %}
+          <span style="padding:5px 10px; border-radius:999px; background:#DCFCE7; color:#166534; font-size:0.75rem; font-weight:700;">A predat</span>
+          <span style="padding:5px 10px; border-radius:999px; background:#E0E7FF; color:#3730A3; font-size:0.75rem; font-weight:700;">Evaluat</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if student.submisie_assignment %}
+      <div style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+        <p style="font-size:0.78rem; color:var(--muted); margin:0 0 8px;">Predat la {{ student.submisie_assignment.trimis_la|date:"d M Y, H:i" }}</p>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+          {% if student.submisie_assignment.fisier %}
+          <a href="{{ student.submisie_assignment.fisier.url }}" download class="btn" style="font-size:0.78rem; padding:5px 12px;">↓ Descarcă predarea</a>
+          {% endif %}
+          {% if student.submisie_assignment.comentariu %}
+          <span style="font-size:0.78rem; color:var(--muted);">Comentariu: {{ student.submisie_assignment.comentariu }}</span>
+          {% endif %}
+        </div>
+
+        {% if student.submisie_assignment.nota %}
+          <div style="padding:10px 12px; border-radius:10px; background:#F0FDF4; border:1px solid #BBF7D0; font-size:0.82rem; color:#166534; font-weight:700;">
+            ✓ Evaluat — Notă: {{ student.submisie_assignment.nota }}{% if student.submisie_assignment.feedback %} · Feedback: {{ student.submisie_assignment.feedback }}{% endif %}
+          </div>
+        {% else %}
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="number" id="nota-submisie-{{ student.submisie_assignment.id }}" min="1" max="10" step="0.5" placeholder="Notă"
+                   style="width:90px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text);">
+            <input type="text" id="feedback-submisie-{{ student.submisie_assignment.id }}" placeholder="Feedback pentru student"
+                   style="flex:1; min-width:220px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text);">
+            <button type="button" onclick="salveazaEvaluareAssignment({{ student.submisie_assignment.id }})" class="btn btn-primary" style="font-size:0.8rem; padding:8px 14px;">Salvează evaluarea</button>
+          </div>
+        {% endif %}
+      </div>
+    {% else %}
+      <p style="margin:12px 0 0; font-size:0.82rem; color:var(--muted);">Nu există predare pentru acest student.</p>
+    {% endif %}
+  </div>
+  {% empty %}
+  <div class="card" style="text-align:center; padding:32px; color:var(--muted);">Nu există studenți înrolați la acest curs.</div>
+  {% endfor %}
+</div>
+
+<script>
+let filtruAssignment = 'toate';
+function seteazaFiltruAssignment(f) {
+  filtruAssignment = f;
+  actualizeazaButoaneAssignment();
+  filtreazaAssignment();
+}
+function actualizeazaButoaneAssignment() {
+  document.querySelectorAll('.filtru-assignment-btn').forEach(btn => {
+    const activ = btn.dataset.filtru === filtruAssignment;
+    btn.classList.toggle('btn-primary', activ);
+    btn.style.fontWeight = activ ? '800' : '600';
+    btn.style.boxShadow = activ ? '0 0 0 2px rgba(245, 158, 11, .18)' : 'none';
+  });
+}
+function filtreazaAssignment() {
+  const q = (document.getElementById('cautare-studenti-assignment')?.value || '').toLowerCase();
+  document.querySelectorAll('.rand-assignment').forEach(row => {
+    const status = row.dataset.status;
+    const search = row.dataset.search || '';
+    const okStatus = filtruAssignment === 'toate' || status === filtruAssignment;
+    const okSearch = !q || search.includes(q);
+    row.style.display = okStatus && okSearch ? '' : 'none';
+  });
+}
+document.addEventListener('DOMContentLoaded', actualizeazaButoaneAssignment);
+function salveazaEvaluareAssignment(submisieId) {
+  const nota = document.getElementById('nota-submisie-' + submisieId)?.value;
+  const feedback = document.getElementById('feedback-submisie-' + submisieId)?.value || '';
+  if (!nota) {
+    alert('Introdu nota înainte de salvare.');
+    return;
+  }
+  fetch('/submisie/' + submisieId + '/evalueaza/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({ nota: nota, feedback: feedback })
+  }).then(r => r.json()).then(data => {
+    if (data.ok) window.location.reload();
+    else alert(data.error || 'Nu s-a putut salva evaluarea.');
+  }).catch(() => alert('Eroare la salvarea evaluării.'));
+}
+</script>
+{% endblock %}

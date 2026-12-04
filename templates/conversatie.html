@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}{{ other_user.first_name }} {{ other_user.last_name }} — Chat{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:280px 1fr;gap:20px;height:calc(100vh - 140px);">
+
+  <!-- Sidebar conversatii -->
+  <div style="display:flex;flex-direction:column;gap:12px;min-height:0;">
+
+    <!-- Cautare -->
+    <div class="card" style="padding:14px 16px;">
+      <p style="font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Mesagerie</p>
+      <div style="position:relative;">
+        <input type="text" id="cautare-input" placeholder="Caută după nume sau email..."
+              oninput="handleCautare(this.value)"
+               autocomplete="off"
+               style="width:100%;padding:7px 12px;border:1px solid var(--border);border-radius:8px;
+                      font-size:0.82rem;background:var(--bg);color:var(--text);font-family:inherit;
+                      transition:border-color .2s;"
+               onfocus="this.style.borderColor='var(--primary)'"
+               onblur="setTimeout(()=>this.style.borderColor='var(--border)',200)">
+        <div id="sugestii-dropdown"
+             style="display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;
+                    background:var(--card);border:1px solid var(--border);border-radius:10px;
+                    box-shadow:0 8px 24px rgba(0,0,0,0.1);z-index:1000;overflow:hidden;">
+        </div>
+      </div>
+    </div>
+
+    <!-- Lista conversatii -->
+    <div class="card" style="padding:0;overflow:hidden;flex:1;overflow-y:auto;">
+      {% for item in conversatii %}
+      <a href="{% url 'conversatie' item.other.id %}"
+         style="display:flex;align-items:center;gap:10px;padding:12px 14px;text-decoration:none;
+                border-bottom:1px solid var(--border);transition:background .15s;
+                {% if item.other.id == other_user.id %}background:rgba(245,158,11,0.06);border-left:3px solid var(--primary);{% endif %}"
+         onmouseover="if({{ item.other.id }} !== {{ other_user.id }}) this.style.background='var(--bg)'"
+         onmouseout="if({{ item.other.id }} !== {{ other_user.id }}) this.style.background=''">
+        <div style="position:relative;flex-shrink:0;">
+          <div style="width:36px;height:36px;border-radius:50%;
+                      background:{% if item.other.role == 'professor' %}rgba(8,145,178,0.12){% else %}rgba(124,58,237,0.12){% endif %};
+                      display:flex;align-items:center;justify-content:center;">
+            <span style="font-size:0.82rem;font-weight:700;
+                         color:{% if item.other.role == 'professor' %}#0e7490{% else %}#6d28d9{% endif %};">
+              {{ item.other.first_name|first }}{{ item.other.last_name|first }}
+            </span>
+          </div>
+          {% if item.necitite %}
+          <span style="position:absolute;top:-3px;right:-3px;width:15px;height:15px;border-radius:50%;
+                       background:#dc2626;color:#fff;font-size:0.58rem;font-weight:700;
+                       display:flex;align-items:center;justify-content:center;border:2px solid var(--card);">
+            {{ item.necitite }}
+          </span>
+          {% endif %}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:0.82rem;font-weight:{% if item.necitite %}700{% else %}600{% endif %};color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            {{ item.other.last_name }} {{ item.other.first_name }}
+          </div>
+          <div style="font-size:0.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">
+            {% if item.ultimul_mesaj %}
+              {% if item.ultimul_mesaj.expeditor == request.user %}<span style="color:var(--primary);font-weight:600;">Tu:</span> {% endif %}
+              {{ item.ultimul_mesaj.text|truncatechars:32 }}
+            {% else %}
+              <span style="font-style:italic;">Conversație nouă</span>
+            {% endif %}
+          </div>
+        </div>
+        {% if item.ultimul_mesaj %}
+        <div style="font-size:0.68rem;color:var(--muted);flex-shrink:0;">
+          {{ item.ultimul_mesaj.trimis_la|date:"H:i" }}
+        </div>
+        {% endif %}
+      </a>
+      {% empty %}
+      <div style="padding:24px;text-align:center;color:var(--muted);font-size:0.82rem;">
+        Nicio conversație.
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Zona chat -->
+  <div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;min-height:0;">
+
+    <!-- Header -->
+    <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-shrink:0;">
+      <div style="width:38px;height:38px;border-radius:50%;
+                  background:{% if other_user.role == 'professor' %}rgba(8,145,178,0.12){% else %}rgba(124,58,237,0.12){% endif %};
+                  display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <span style="font-size:0.85rem;font-weight:700;
+                     color:{% if other_user.role == 'professor' %}#0e7490{% else %}#6d28d9{% endif %};">
+          {{ other_user.first_name|first }}{{ other_user.last_name|first }}
+        </span>
+      </div>
+      <div>
+        <div style="font-weight:700;font-size:0.95rem;color:var(--text);">{{ other_user.last_name }} {{ other_user.first_name }}</div>
+        <div style="font-size:0.72rem;color:var(--muted);">{{ other_user.get_role_display }}</div>
+      </div>
+    </div>
+
+    <!-- Mesaje -->
+    <div id="zona-mesaje" role="log" aria-live="polite" aria-label="Mesaje"
+     style="flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px;">
+      {% if mesaje %}
+        {% for mesaj in mesaje %}
+        <div style="display:flex;{% if mesaj.expeditor == request.user %}justify-content:flex-end{% else %}justify-content:flex-start{% endif %};">
+          {% if mesaj.expeditor != request.user %}
+          <div style="width:28px;height:28px;border-radius:50%;
+                      background:{% if mesaj.expeditor.role == 'professor' %}rgba(8,145,178,0.12){% else %}rgba(124,58,237,0.12){% endif %};
+                      display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-right:8px;align-self:flex-end;">
+            <span style="font-size:0.68rem;font-weight:700;
+                         color:{% if mesaj.expeditor.role == 'professor' %}#0e7490{% else %}#6d28d9{% endif %};">
+              {{ mesaj.expeditor.first_name|first }}{{ mesaj.expeditor.last_name|first }}
+            </span>
+          </div>
+          {% endif %}
+          <div style="max-width:65%;">
+            {% if mesaj.fisier %}
+              {% if mesaj.tip_fisier == "imagine" %}
+                <div style="border-radius:{% if mesaj.expeditor == request.user %}14px 4px 14px 14px{% else %}4px 14px 14px 14px{% endif %};overflow:hidden;border:1px solid var(--border);">
+                  <img src="{{ mesaj.fisier.url }}" alt="Imagine trimisă"
+                       style="max-width:280px;max-height:200px;display:block;object-fit:cover;cursor:pointer;"
+                       onclick="window.open('{{ mesaj.fisier.url }}','_blank')">
+                </div>
+              {% else %}
+                <a href="{{ mesaj.fisier.url }}" target="_blank" download
+                   style="display:inline-flex;align-items:center;gap:8px;padding:10px 14px;
+                          border-radius:{% if mesaj.expeditor == request.user %}14px 4px 14px 14px{% else %}4px 14px 14px 14px{% endif %};
+                          background:{% if mesaj.expeditor == request.user %}linear-gradient(135deg, var(--primary), var(--primary2)){% else %}var(--bg){% endif %};
+                          border:{% if mesaj.expeditor == request.user %}none{% else %}1px solid var(--border){% endif %};
+                          text-decoration:none;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{% if mesaj.expeditor == request.user %}#111827{% else %}var(--muted){% endif %}" stroke-width="2" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                  </svg>
+                  <span style="font-size:0.82rem;font-weight:600;color:{% if mesaj.expeditor == request.user %}#111827{% else %}var(--text){% endif %};">
+                    {{ mesaj.fisier.name|slice:"8:" }}
+                  </span>
+                </a>
+              {% endif %}
+              {% if mesaj.text %}
+              <div style="padding:6px 13px 9px;
+                          background:{% if mesaj.expeditor == request.user %}linear-gradient(135deg, var(--primary), var(--primary2)){% else %}var(--bg){% endif %};
+                          border:{% if mesaj.expeditor == request.user %}none{% else %}1px solid var(--border){% endif %};">
+                <p style="margin:0;font-size:0.875rem;color:{% if mesaj.expeditor == request.user %}#111827{% else %}var(--text){% endif %};">{{ mesaj.text }}</p>
+              </div>
+              {% endif %}
+            {% else %}
+              <div style="padding:9px 13px;
+                          border-radius:{% if mesaj.expeditor == request.user %}14px 4px 14px 14px{% else %}4px 14px 14px 14px{% endif %};
+                          background:{% if mesaj.expeditor == request.user %}linear-gradient(135deg, var(--primary), var(--primary2)){% else %}var(--bg){% endif %};
+                          border:{% if mesaj.expeditor == request.user %}none{% else %}1px solid var(--border){% endif %};">
+                <p style="margin:0;font-size:0.875rem;color:{% if mesaj.expeditor == request.user %}#111827{% else %}var(--text){% endif %};line-height:1.5;">{{ mesaj.text }}</p>
+              </div>
+            {% endif %}
+            <p style="margin:3px 0 0;font-size:0.68rem;color:var(--muted);text-align:{% if mesaj.expeditor == request.user %}right{% else %}left{% endif %};">
+              {{ mesaj.trimis_la|date:"d.m.Y H:i" }}
+            </p>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:32px;">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.3;margin-bottom:10px;" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <p style="margin:0;font-size:0.875rem;font-weight:600;">Niciun mesaj încă</p>
+        <p style="margin:4px 0 0;font-size:0.78rem;">Fii primul care scrie!</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Input -->
+    <div style="padding:12px 16px;border-top:1px solid var(--border);flex-shrink:0;">
+      <div id="preview-fisier" style="display:none;padding:8px 12px;margin-bottom:8px;background:var(--bg);border:1px solid var(--border);border-radius:10px;font-size:0.78rem;color:var(--text);display:none;align-items:center;gap:8px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        <span id="preview-fisier-nume"></span>
+        <button onclick="clearFisier()" style="background:none;border:none;cursor:pointer;color:var(--muted);margin-left:auto;font-size:1rem;" aria-label="Elimină fișier">×</button>
+      </div>
+      <form method="post" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:flex-end;">
+        {% csrf_token %}
+        <input type="file" id="fisier-input" name="fisier" accept="image/*,.pdf,.docx,.xlsx"
+               style="display:none;" onchange="previewFisier(this)">
+        <button type="button" onclick="document.getElementById('fisier-input').click()"
+                style="width:36px;height:36px;border-radius:50%;border:1px solid var(--border);
+                       background:var(--bg);cursor:pointer;flex-shrink:0;display:flex;
+                       align-items:center;justify-content:center;color:var(--muted);
+                       transition:border-color .2s;"
+                onmouseover="this.style.borderColor='var(--primary)'"
+                onmouseout="this.style.borderColor='var(--border)'"
+                aria-label="Atașează fișier">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+          </svg>
+        </button>
+        <textarea name="text" rows="1" placeholder="Scrie un mesaj..." id="msg-input"
+                      aria-label="Scrie un mesaj"
+                  style="flex:1;padding:9px 14px;border:1px solid var(--border);border-radius:22px;
+                         font-size:0.875rem;resize:none;font-family:inherit;color:var(--text);
+                         background:var(--bg);line-height:1.5;max-height:100px;overflow-y:auto;
+                         transition:border-color .2s;"
+                  onfocus="this.style.borderColor='var(--primary)'"
+                  onblur="this.style.borderColor='var(--border)'"
+                  onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();this.form.submit();}"></textarea>
+        <button type="submit"
+                style="width:38px;height:38px;border-radius:50%;border:none;flex-shrink:0;
+                       background:linear-gradient(135deg, var(--primary), var(--primary2));
+                       color:#111827;cursor:pointer;display:flex;align-items:center;justify-content:center;
+                       transition:transform .15s;"
+                onmouseover="this.style.transform='scale(1.08)'"
+                onmouseout="this.style.transform='scale(1)'"
+                aria-label="Trimite">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+let _timer = null;
+
+function handleCautare(val) {
+  clearTimeout(_timer);
+  const q = val.trim();
+  const dropdown = document.getElementById('sugestii-dropdown');
+  if (!dropdown) return;
+  if (q.length < 2) {
+    dropdown.style.display = 'none';
+    dropdown.innerHTML = '';
+    return;
+  }
+  _timer = setTimeout(() => cautaUtilizatori(q), 250);
+}
+
+function cautaUtilizatori(q) {
+  const dropdown = document.getElementById('sugestii-dropdown');
+  fetch('/mesagerie/cautare/?q=' + encodeURIComponent(q))
+    .then(r => r.json())
+    .then(data => {
+      dropdown.innerHTML = '';
+      if (data.rezultate.length === 0) {
+        dropdown.innerHTML = '<div style="padding:12px 14px;font-size:0.82rem;color:var(--muted);">Niciun rezultat</div>';
+        dropdown.style.display = 'block';
+        return;
+      }
+      data.rezultate.forEach(u => {
+        const culoareBg = u.culoare === 'profesor' ? 'rgba(8,145,178,0.12)' : 'rgba(124,58,237,0.12)';
+        const culoareText = u.culoare === 'profesor' ? '#0e7490' : '#6d28d9';
+        const item = document.createElement('a');
+        item.href = '/mesagerie/' + u.id + '/';
+        item.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 14px;text-decoration:none;border-bottom:1px solid var(--border);';
+        item.onmouseover = () => item.style.background = 'var(--bg)';
+        item.onmouseout = () => item.style.background = '';
+        item.innerHTML = `
+          <div style="width:32px;height:32px;border-radius:50%;background:${culoareBg};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <span style="font-size:0.75rem;font-weight:700;color:${culoareText};">${u.initiale}</span>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:0.82rem;font-weight:600;color:var(--text);">${u.nume}</div>
+            <div style="font-size:0.72rem;color:var(--muted);">${u.rol} · ${u.email}</div>
+          </div>`;
+        dropdown.appendChild(item);
+      });
+      dropdown.style.display = 'block';
+    });
+}
+
+document.addEventListener('click', function(e) {
+  const dropdown = document.getElementById('sugestii-dropdown');
+  const input = document.getElementById('cautare-input');
+  if (dropdown && input && !input.contains(e.target) && !dropdown.contains(e.target)) {
+    dropdown.style.display = 'none';
+  }
+});
+</script>
+
+<style>
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+
+{% endblock %}

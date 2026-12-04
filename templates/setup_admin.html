@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Configurare administrator universitate{% endblock %}
+
+{% block content %}
+<section class="auth-page" style="max-width: 720px;">
+  <div class="auth-card">
+    <div class="auth-header">
+      <p class="auth-eyebrow">Pas următor după abonare</p>
+      <h1>Configurează administratorul universității</h1>
+      <p class="auth-text">
+        Creează contul principal care va administra platforma pentru
+        <strong>{{ universitate.nume }}</strong>.
+      </p>
+    </div>
+    <p class="required-note">Câmpurile marcate cu <span class="required-mark">*</span> sunt obligatorii.</p>
+
+    <div class="card" style="margin-bottom: 24px;">
+      <p><strong>Universitate:</strong> {{ universitate.nume }}</p>
+      <p><strong>Email instituțional:</strong> {{ universitate.email }}</p>
+      <p><strong>Cod universitate:</strong> {{ universitate.cod }}</p>
+      <p><strong>Abonament activ:</strong> Da</p>
+    </div>
+
+    {% if messages %}
+      <div style="display:grid; gap:10px; margin-bottom:18px;">
+        {% for message in messages %}
+          <div class="card" style="padding:12px 14px;">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" class="auth-form" novalidate>
+      {% csrf_token %}
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="first_name">Prenume <span class="required-mark" aria-hidden="true">*</span></label>
+
+          <input type="text" id="first_name" name="first_name" required>
+        </div>
+        <div class="form-group">
+          <label for="last_name">Nume <span class="required-mark" aria-hidden="true">*</span></label>
+          <input type="text" id="last_name" name="last_name" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email administrator <span class="required-mark" aria-hidden="true">*</span></label>
+        <input type="email" id="email" name="email" required>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label for="password1">Parolă <span class="required-mark" aria-hidden="true">*</span></label>
+
+          <input type="password" id="password1" name="password1" required>
+        </div>
+        <div class="form-group">
+          <label for="password2">Confirmă parola <span class="required-mark" aria-hidden="true">*</span></label>
+          <input type="password" id="password2" name="password2" required>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="auth-btn-primary">Creează cont administrator</button>
+        <a href="{% url 'home' %}" class="auth-btn-secondary">Renunță</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,593 @@
+{% extends "base.html" %}
+{% block title %}Abonament universitate — LearnUp{% endblock %}
+
+{% block content %}
+<section class="auth-page" style="max-width: 760px;">
+  <div class="auth-card">
+
+    <div class="steps-progress" aria-label="Progres comandă">
+      <div class="step-dot active" id="dot-1"><span aria-hidden="true">1</span></div>
+      <div class="step-line" id="line-1"></div>
+      <div class="step-dot" id="dot-2"><span aria-hidden="true">2</span></div>
+      <div class="step-line" id="line-2"></div>
+      <div class="step-dot" id="dot-3"><span aria-hidden="true">3</span></div>
+    </div>
+
+    <div class="steps-labels" aria-hidden="true">
+      <span>Date universitate</span>
+      <span>Plată</span>
+      <span>Confirmare</span>
+    </div>
+
+    <!-- PAS 1 -->
+    <div id="pas-1">
+      <div class="auth-header">
+        <p class="auth-eyebrow">Pasul 1 din 3</p>
+        <h1>Abonament instituțional</h1>
+        <p class="auth-text">
+          Costul este calculat automat în funcție de numărul estimat de studenți.
+        </p>
+      </div>
+
+      <div class="auth-form">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="nume">Numele universității</label>
+            <input type="text" id="nume" autocomplete="organization">
+          </div>
+          <div class="form-group">
+            <label for="email-uni">Email instituțional</label>
+            <input type="email" id="email-uni" autocomplete="email">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="website">Website oficial</label>
+            <input type="url" id="website" placeholder="https://www.universitate.ro">
+          </div>
+          <div class="form-group">
+            <label for="persoana-contact">Persoană de contact</label>
+            <input type="text" id="persoana-contact" placeholder="Ex. Administrator IT">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="studenti">Număr aproximativ de studenți</label>
+            <input type="number" id="studenti" min="1" oninput="actualizeazaSumar()">
+          </div>
+          <div class="form-group">
+            <label for="profesori">Număr aproximativ de profesori</label>
+            <input type="number" id="profesori" min="0" oninput="actualizeazaSumar()">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="cui">CUI / CIF</label>
+            <input type="text" id="cui">
+          </div>
+          <div class="form-group">
+            <label for="subdomeniu">Prefix / subdomeniu dorit</label>
+            <input type="text" id="subdomeniu" placeholder="Ex. udjg sau student.udjg.ro">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="adresa-facturare">Adresă de facturare</label>
+          <textarea id="adresa-facturare" rows="3"></textarea>
+        </div>
+
+        <div class="summary-card">
+          <h3>Sumar comandă</h3>
+          <div class="summary-line">
+            <span>Produs</span>
+            <strong>Abonament instituțional</strong>
+          </div>
+          <div class="summary-line">
+            <span>Tarif per student</span>
+            <strong id="pret-per-student">0 RON/student/an</strong>
+          </div>
+          <div class="summary-line total">
+            <span>Total estimat</span>
+            <strong id="total-estimat">0 lei</strong>
+          </div>
+          <p class="form-help" style="margin-top: 10px;">
+            Toate beneficiile sunt identice pentru fiecare universitate. Costul diferă doar în funcție de dimensiunea instituției.
+          </p>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="auth-btn-primary" onclick="mergiLaPas2()">Continuă</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAS 2 -->
+    <div id="pas-2" hidden>
+      <div class="auth-header">
+        <p class="auth-eyebrow">Pasul 2 din 3</p>
+        <h1>Plată cu cardul</h1>
+        <p class="auth-text">Aceasta este o simulare. Nu introduce date reale.</p>
+      </div>
+
+      <div class="auth-form">
+        <div class="summary-card">
+          <h3>Sumar plată</h3>
+          <div class="summary-line"><span>Universitate</span><strong id="sumar-nume"></strong></div>
+          <div class="summary-line"><span>Studenți</span><strong id="sumar-studenti"></strong></div>
+          <div class="summary-line"><span>Profesori</span><strong id="sumar-profesori"></strong></div>
+          <div class="summary-line"><span>Perioadă</span><strong id="sumar-perioada"></strong></div>
+          <div class="summary-line total"><span>Total</span><strong id="sumar-total"></strong></div>
+        </div>
+
+        <div class="form-group">
+          <label for="card">Număr card</label>
+          <input type="text" id="card" maxlength="19" placeholder="0000 0000 0000 0000" autocomplete="cc-number">
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="expiry">Dată expirare</label>
+            <input type="text" id="expiry" maxlength="5" placeholder="MM/AA" autocomplete="cc-exp">
+          </div>
+          <div class="form-group">
+            <label for="cvv">CVV</label>
+            <input type="text" id="cvv" maxlength="3" placeholder="000" autocomplete="cc-csc">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="titular">Titular card</label>
+          <input type="text" id="titular" autocomplete="cc-name">
+        </div>
+
+        <label class="checkbox-row">
+         <input type="checkbox" id="termeni">
+        <span>
+    Confirm că am citit
+    <a href="#" onclick="deschideTermeni(event)"
+       style="color:var(--primary); font-weight:600; text-decoration:underline;"
+       aria-haspopup="dialog">termenii</a>
+    și că plata este o simulare demonstrativă.
+  </span>
+</label>
+
+        <div class="form-actions">
+          <button type="button" class="auth-btn-primary" onclick="proceseazaPlata()">Plătește</button>
+          <button type="button" class="auth-btn-secondary" onclick="mergiLaPas1()">Înapoi</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOADING -->
+    <div id="loading" hidden aria-live="polite">
+      <div style="text-align: center; padding: 40px 0;">
+        <div class="spinner" aria-hidden="true"></div>
+        <p style="margin-top: 20px; font-weight: 600; color: var(--text);">Se procesează plata...</p>
+        <p style="margin-top: 6px;">Te rugăm să nu închizi această pagină.</p>
+      </div>
+    </div>
+
+    <!-- PAS 3 -->
+    <div id="pas-3" hidden>
+      <div style="text-align:center; padding: 20px 0;">
+        <h1>Plată înregistrată</h1>
+        <p style="margin-top: 8px;">Abonamentul universității a fost activat cu succes.</p>
+
+        <div class="summary-card" style="margin-top: 24px; text-align:left;">
+          <div class="summary-line total">
+            <span>Cod universitate</span>
+            <strong id="cod-afisat"></strong>
+          </div>
+        </div>
+
+        <div class="form-actions" style="justify-content:center; margin-top:20px; flex-wrap:wrap;">
+          <a href="#" id="btn-setup-admin" class="auth-btn-primary">Configurează administratorul</a>
+          <button type="button" onclick="descarcaFactura()"
+          class="auth-btn-secondary"
+          id="btn-factura">
+    🧾 Descarcă factura
+  </button>
+  <a href="{% url 'home' %}" class="auth-btn-secondary">Înapoi la pagina principală</a>
+</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Modal termeni -->
+<div id="modal-termeni"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="modal-termeni-titlu"
+     style="display:none; position:fixed; inset:0; z-index:9000;
+            background:rgba(0,0,0,0.5); padding:20px;
+            overflow-y:auto; align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; max-width:640px;
+              width:100%; margin:auto; padding:32px; position:relative;">
+
+    <button onclick="inchideTermeni()"
+            style="position:absolute; top:16px; right:16px; background:none;
+                   border:none; font-size:1.4rem; cursor:pointer; color:var(--muted);
+                   line-height:1;"
+            aria-label="Închide termenii">×</button>
+
+    <h2 id="modal-termeni-titlu" style="margin:0 0 20px; font-size:1.3rem;">
+      Termeni și condiții
+    </h2>
+
+    <div style="font-size:0.9rem; line-height:1.8; color:var(--text);
+                max-height:60vh; overflow-y:auto; padding-right:8px;">
+
+      <h3 style="font-size:1rem; margin:0 0 8px;">1. Serviciul oferit</h3>
+      <p style="margin:0 0 16px;">
+        LearnUp este o platformă de e-learning destinată instituțiilor de învățământ superior.
+        Abonamentul instituțional oferă acces la funcționalitățile complete ale platformei
+        pentru toți utilizatorii înregistrați sub universitatea abonată.
+      </p>
+
+      <h3 style="font-size:1rem; margin:0 0 8px;">2. Simulare demonstrativă</h3>
+      <p style="margin:0 0 16px;">
+        Procesul de plată prezentat în această pagină este o <strong>simulare demonstrativă</strong>.
+        Nu se efectuează nicio tranzacție financiară reală. Nu introduceți date reale de card.
+      </p>
+
+      <h3 style="font-size:1rem; margin:0 0 8px;">3. Date cu caracter personal</h3>
+      <p style="margin:0 0 16px;">
+        Datele introduse (nume universitate, email instituțional, CUI) sunt utilizate exclusiv
+        pentru configurarea contului și emiterea facturii demonstrative. Nu sunt transmise
+        către terți.
+      </p>
+
+      <h3 style="font-size:1rem; margin:0 0 8px;">4. Abonament și facturare</h3>
+      <p style="margin:0 0 16px;">
+        Prețul abonamentului este calculat în funcție de numărul estimat de studenți.
+        Factura emisă este un document demonstrativ generat automat, fără valoare fiscală.
+      </p>
+
+      <h3 style="font-size:1rem; margin:0 0 8px;">5. Modificări</h3>
+      <p style="margin:0 0 16px;">
+        LearnUp își rezervă dreptul de a modifica acești termeni. Utilizatorii vor fi
+        notificați prin email înainte de orice modificare semnificativă.
+      </p>
+
+      <h3 style="font-size:1rem; margin:0 0 8px;">6. Contact</h3>
+      <p style="margin:0;">
+        Pentru orice întrebări legate de termeni, ne puteți contacta la
+        <strong>contact@learnup.ro</strong>.
+      </p>
+    </div>
+
+    <div style="margin-top:24px; display:flex; gap:12px; justify-content:flex-end;">
+      <button onclick="acceptaTermeni()"
+              class="auth-btn-primary"
+              style="padding:10px 24px;">
+        Am înțeles
+      </button>
+      <button onclick="inchideTermeni()"
+              class="auth-btn-secondary"
+              style="padding:10px 24px;">
+        Închide
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const dateComanda = {};
+
+function pretPerStudent(studenti) {
+  studenti = Number(studenti || 0);
+  if (studenti <= 0) return 0;
+  if (studenti <= 5000) return 20;
+  if (studenti <= 15000) return 15;
+  if (studenti <= 30000) return 12;
+  return 10;
+}
+
+function totalGeneral(studenti) {
+  return Number(studenti || 0) * pretPerStudent(studenti);
+}
+// ---- Termeni ----
+let _facturaData = {};
+
+function deschideTermeni(e) {
+  e.preventDefault();
+  const modal = document.getElementById('modal-termeni');
+  modal.style.display = 'flex';
+  // Focus pe primul element focusabil
+  setTimeout(() => {
+    modal.querySelector('button').focus();
+  }, 50);
+}
+
+function inchideTermeni() {
+  document.getElementById('modal-termeni').style.display = 'none';
+}
+
+function acceptaTermeni() {
+  document.getElementById('termeni').checked = true;
+  inchideTermeni();
+}
+
+// Închide modal la click pe backdrop
+document.getElementById('modal-termeni').addEventListener('click', function(e) {
+  if (e.target === this) inchideTermeni();
+});
+
+// Închide modal la Escape
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') inchideTermeni();
+});
+
+// ---- Factură ----
+function descarcaFactura() {
+  const f = _facturaData;
+  if (!f.nr) { alert('Nu există date de factură.'); return; }
+
+  const html = `<!DOCTYPE html>
+      <html lang="ro">
+      <head>
+        <meta charset="utf-8">
+        <title>Factură ${f.nr}</title>
+        <style>
+          * { margin:0; padding:0; box-sizing:border-box; }
+          body { font-family: Arial, sans-serif; font-size:14px; color:#111; padding:40px; }
+          .header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:40px; border-bottom:2px solid #f59e0b; padding-bottom:20px; }
+          .brand { font-size:1.6rem; font-weight:800; color:#f59e0b; }
+          .brand span { color:#111; }
+          .factura-nr { text-align:right; }
+          .factura-nr h2 { font-size:1.1rem; color:#666; font-weight:400; }
+          .factura-nr strong { font-size:1.3rem; }
+          .sectiune { margin-bottom:28px; }
+          .sectiune h3 { font-size:0.8rem; text-transform:uppercase; letter-spacing:0.08em; color:#999; margin-bottom:10px; }
+          .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+          .info-box { background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; padding:16px; }
+          .info-box p { margin-bottom:6px; }
+          .info-box strong { display:block; font-size:0.85rem; color:#666; font-weight:400; }
+          table { width:100%; border-collapse:collapse; margin-bottom:24px; }
+          th { background:#f9fafb; padding:10px 14px; text-align:left; font-size:0.8rem; text-transform:uppercase; color:#666; border-bottom:1px solid #e5e7eb; }
+          td { padding:12px 14px; border-bottom:1px solid #f3f4f6; }
+          .total-row td { font-weight:700; font-size:1rem; background:#fffbeb; border-top:2px solid #f59e0b; }
+          .demo-badge { display:inline-block; background:#fef3c7; color:#92400e; padding:4px 12px; border-radius:999px; font-size:0.75rem; font-weight:700; margin-bottom:20px; }
+          .footer { margin-top:40px; padding-top:20px; border-top:1px solid #e5e7eb; font-size:0.8rem; color:#999; text-align:center; }
+          @media print { body { padding:20px; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <div class="brand">Learn<span>Up</span></div>
+            <p style="color:#666; font-size:0.85rem; margin-top:4px;">Platforma e-learning instituțional</p>
+            <p style="color:#666; font-size:0.85rem;">contact@learnup.ro</p>
+          </div>
+          <div class="factura-nr">
+            <h2>Factură demonstrativă</h2>
+            <strong>${f.nr}</strong>
+            <p style="color:#666; margin-top:4px;">Data: ${f.data}</p>
+          </div>
+        </div>
+
+        <div class="demo-badge">⚠ Document demonstrativ — fără valoare fiscală</div>
+
+        <div class="sectiune grid-2">
+          <div>
+            <h3>Furnizor</h3>
+            <div class="info-box">
+              <p><strong>Denumire</strong>LearnUp SRL</p>
+              <p><strong>CUI</strong>RO12345678</p>
+              <p><strong>Adresă</strong>Str. Educației nr. 1, București</p>
+              <p><strong>Email</strong>contact@learnup.ro</p>
+            </div>
+          </div>
+          <div>
+            <h3>Client</h3>
+            <div class="info-box">
+              <p><strong>Denumire</strong>${f.universitate}</p>
+              <p><strong>CUI</strong>${f.cui || '—'}</p>
+              <p><strong>Adresă</strong>${f.adresa || '—'}</p>
+              <p><strong>Email</strong>${f.email}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sectiune">
+          <h3>Detalii abonament</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Descriere</th>
+                <th>Studenți</th>
+                <th>Profesori</th>
+                <th>Perioadă</th>
+                <th>Valabilitate</th>
+                <th style="text-align:right">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Abonament instituțional LearnUp</td>
+                <td>${f.studenti}</td>
+                <td>${f.profesori}</td>
+                <td>${f.perioada}</td>
+                <td>până la ${f.data_expirare}</td>
+                <td style="text-align:right">${Number(f.total).toLocaleString('ro-RO')} lei</td>
+              </tr>
+              <tr class="total-row">
+                <td colspan="5">Total de plată (TVA inclus)</td>
+                <td style="text-align:right">${Number(f.total).toLocaleString('ro-RO')} lei</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="footer">
+          <p>Acest document este generat automat de platforma LearnUp și nu constituie o factură fiscală.</p>
+          <p style="margin-top:4px;">LearnUp SRL • CUI RO12345678 • contact@learnup.ro</p>
+        </div>
+
+        <script>window.onload = () => window.print();<\/script>
+      </body>
+      </html>`;
+
+  const blob = new Blob([html], { type: 'text/html' });
+  const url  = URL.createObjectURL(blob);
+  const win  = window.open(url, '_blank');
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function actualizeazaSumar() {
+  const studenti = Number(document.getElementById("studenti").value || 0);
+  const pps = pretPerStudent(studenti);
+  const total = totalGeneral(studenti);
+  const el = document.getElementById("pret-per-student");
+  if (el) el.textContent = pps + " RON/student/an";
+  document.getElementById("total-estimat").textContent = total.toLocaleString("ro-RO") + " lei";
+}
+
+function activateDot(nr) {
+  for (let i = 1; i <= 3; i++) {
+    const dot = document.getElementById("dot-" + i);
+    dot.classList.toggle("active", i <= nr);
+    dot.classList.toggle("done", i < nr);
+  }
+
+  for (let i = 1; i <= 2; i++) {
+    const line = document.getElementById("line-" + i);
+    line.classList.toggle("active", i < nr);
+  }
+}
+
+function mergiLaPas1() {
+  document.getElementById("pas-2").hidden = true;
+  document.getElementById("pas-1").hidden = false;
+  activateDot(1);
+}
+
+function mergiLaPas2() {
+  const nume = document.getElementById("nume").value.trim();
+  const email = document.getElementById("email-uni").value.trim();
+  const website = document.getElementById("website").value.trim();
+  const persoana_contact = document.getElementById("persoana-contact").value.trim();
+  const studenti = document.getElementById("studenti").value.trim();
+  const profesori = document.getElementById("profesori").value.trim() || "0";
+  const cui = document.getElementById("cui").value.trim();
+  const adresa_facturare = document.getElementById("adresa-facturare").value.trim();
+  const subdomeniu = document.getElementById("subdomeniu").value.trim();
+  const perioada = "anual";
+  if (!nume || !email || !studenti || Number(studenti) < 1) {
+    alert("Completează numele universității, emailul instituțional și numărul de studenți.");
+    return;
+  }
+
+  dateComanda.nume = nume;
+  dateComanda.email = email;
+  dateComanda.website = website;
+  dateComanda.persoana_contact = persoana_contact;
+  dateComanda.studenti = Number(studenti);
+  dateComanda.profesori = Number(profesori);
+  dateComanda.cui = cui;
+  dateComanda.adresa_facturare = adresa_facturare;
+  dateComanda.subdomeniu = subdomeniu;
+  dateComanda.perioada = perioada;
+dateComanda.total = totalGeneral(dateComanda.studenti, perioada);
+
+  document.getElementById("sumar-nume").textContent = dateComanda.nume;
+  document.getElementById("sumar-studenti").textContent = dateComanda.studenti;
+  document.getElementById("sumar-profesori").textContent = dateComanda.profesori;
+  document.getElementById("sumar-perioada").textContent = "Anual";
+  document.getElementById("sumar-total").textContent = dateComanda.total.toLocaleString("ro-RO") + " lei";
+  document.getElementById("pas-1").hidden = true;
+  document.getElementById("pas-2").hidden = false;
+  activateDot(2);
+}
+
+function proceseazaPlata() {
+  const card = document.getElementById("card").value.replace(/\s/g, "");
+  const expiry = document.getElementById("expiry").value.trim();
+  const cvv = document.getElementById("cvv").value.trim();
+  const titular = document.getElementById("titular").value.trim();
+  const termeni = document.getElementById("termeni").checked;
+
+  if (card.length !== 16) {
+    alert("Introdu un număr de card valid, cu 16 cifre.");
+    return;
+  }
+
+  if (!expiry.match(/^\d{2}\/\d{2}$/)) {
+    alert("Data de expirare trebuie să fie în formatul MM/AA.");
+    return;
+  }
+
+  if (cvv.length !== 3) {
+    alert("CVV-ul trebuie să aibă 3 cifre.");
+    return;
+  }
+
+  if (!titular) {
+    alert("Introdu numele titularului.");
+    return;
+  }
+
+  if (!termeni) {
+    alert("Trebuie să confirmi termenii.");
+    return;
+  }
+
+  document.getElementById("pas-2").hidden = true;
+  document.getElementById("loading").hidden = false;
+  activateDot(3);
+
+  fetch("{% url 'abonament' %}", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": "{{ csrf_token }}"
+    },
+    body: JSON.stringify(dateComanda)
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) {
+      alert(data.error);
+      document.getElementById("loading").hidden = true;
+      document.getElementById("pas-2").hidden = false;
+      activateDot(2);
+      return;
+    }
+
+    setTimeout(() => {
+      document.getElementById("loading").hidden = true;
+      document.getElementById("pas-3").hidden = false;
+      document.getElementById("cod-afisat").textContent = data.cod;
+     _facturaData = data.factura || {};
+      document.getElementById("btn-setup-admin").href = data.setup_url;
+    }, 2500);
+  })
+  .catch(() => {
+    alert("A apărut o eroare la procesarea plății.");
+    document.getElementById("loading").hidden = true;
+    document.getElementById("pas-2").hidden = false;
+    activateDot(2);
+  });
+}
+
+document.getElementById("card").addEventListener("input", function() {
+  let val = this.value.replace(/\D/g, "").substring(0, 16);
+  this.value = val.match(/.{1,4}/g)?.join(" ") || val;
+});
+
+document.getElementById("expiry").addEventListener("input", function() {
+  let val = this.value.replace(/\D/g, "").substring(0, 4);
+  if (val.length >= 2) {
+    val = val.substring(0, 2) + "/" + val.substring(2);
+  }
+  this.value = val;
+});
+
+actualizeazaSumar();
+</script>
+{% endblock %}

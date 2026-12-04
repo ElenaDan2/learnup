@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Materiale — {{ lectie.titlu }} — LearnUp{% endblock %}
+
+{% block content %}
+
+<!-- Breadcrumb -->
+<nav aria-label="Breadcrumb" style="margin-bottom: 20px;">
+  <ol style="list-style:none; padding:0; margin:0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:0.875rem;">
+    <li><a href="{% url 'profesor_dashboard' %}" style="color:var(--muted); text-decoration:none;">Dashboard</a></li>
+    <li aria-hidden="true" style="color:var(--muted);">›</li>
+    <li style="color:var(--muted);">{{ curs.titlu }}</li>
+    <li aria-hidden="true" style="color:var(--muted);">›</li>
+    <li aria-current="page" style="color:var(--text); font-weight:600;">{{ lectie.titlu }}</li>
+  </ol>
+</nav>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start;">
+
+  <!-- Materiale existente -->
+  <div>
+    <h2 style="font-size: 1.1rem; margin: 0 0 16px;">Materiale încărcate</h2>
+
+    {% if materiale %}
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      {% for material in materiale %}
+      <div class="card" style="padding: 14px 18px; display: flex; align-items: center; gap: 14px;">
+        <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(245,158,11,0.12);
+                    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+                    font-size: 1.1rem;" aria-hidden="true">
+          {% if material.tip_fisier == "pdf" %}📄
+          {% elif material.tip_fisier == "docx" %}📝
+          {% elif material.tip_fisier == "xlsx" %}📊
+          {% elif material.tip_fisier == "pptx" %}📋
+          {% elif material.tip_fisier == "video" %}🎬
+          {% else %}📎{% endif %}
+        </div>
+        <div style="flex: 1; min-width: 0;">
+          <p style="font-size: 0.9rem; font-weight: 600; margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            {{ material.titlu }}
+          </p>
+          <p style="font-size: 0.75rem; color: var(--muted); margin: 0;">
+            {{ material.get_tip_fisier_display }}
+            {% if material.marime %}
+              · {{ material.marime|filesizeformat }}
+            {% endif %}
+          </p>
+        </div>
+{% if material.tip_fisier == "youtube" %}
+        <a href="{{ material.url_youtube }}"
+           target="_blank"
+           style="font-size: 0.8rem; color: var(--primary); text-decoration: none; font-weight: 600;"
+           aria-label="Deschide YouTube: {{ material.titlu }}">
+          YouTube
+        </a>
+        {% elif material.fisier %}
+        <a href="{{ material.fisier.url }}"
+           target="_blank"
+           style="font-size: 0.8rem; color: var(--primary); text-decoration: none; font-weight: 600;"
+           aria-label="Descarcă {{ material.titlu }}">
+          Descarcă
+        </a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="card" style="text-align: center; padding: 32px;">
+      <p style="color: var(--muted);">Nu există materiale încărcate pentru această lecție.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Formular upload -->
+  <div>
+    <h2 style="font-size: 1.1rem; margin: 0 0 16px;">Adaugă material nou</h2>
+
+    <div class="card">
+      {% if messages %}
+      {% for message in messages %}
+      <div class="status-message {% if message.tags == 'error' %}status-error{% else %}status-success{% endif %}"
+           role="alert" aria-live="polite" style="margin-bottom: 16px;">
+        {{ message }}
+      </div>
+      {% endfor %}
+      {% endif %}
+
+      <form method="post" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 16px;">
+        {% csrf_token %}
+
+        <div class="form-group">
+          <label for="titlu" style="font-weight: 600; font-size: 0.9rem;">
+            Titlu <span class="required-mark" aria-hidden="true">*</span>
+          </label>
+          <input type="text"
+                 id="titlu"
+                 name="titlu"
+                 required
+                 placeholder="ex. Curs săptămâna 1"
+                 aria-required="true">
+        </div>
+
+        <div class="form-group">
+          <label for="descriere" style="font-weight: 600; font-size: 0.9rem;">Descriere</label>
+          <textarea id="descriere"
+                    name="descriere"
+                    rows="3"
+                    placeholder="Descriere opțională a materialului..."
+                    style="resize: vertical;"></textarea>
+        </div>
+
+<div class="form-group">
+          <label for="tip_fisier" style="font-weight: 600; font-size: 0.9rem;">Tip fișier</label>
+          <select id="tip_fisier" name="tip_fisier" onchange="toggleVideoFields(this.value)">
+            <option value="pdf">PDF</option>
+            <option value="docx">Word (.docx)</option>
+            <option value="xlsx">Excel (.xlsx)</option>
+            <option value="pptx">PowerPoint (.pptx)</option>
+            <option value="video">Video (fișier)</option>
+            <option value="youtube">Video YouTube</option>
+            <option value="alt">Alt format</option>
+          </select>
+        </div>
+
+        <!-- Câmp YouTube — apare doar când e selectat YouTube -->
+        <div class="form-group" id="camp-youtube" style="display:none;">
+          <label for="url_youtube" style="font-weight: 600; font-size: 0.9rem;">
+            Link YouTube <span class="required-mark" aria-hidden="true">*</span>
+          </label>
+          <input type="url" id="url_youtube" name="url_youtube"
+                 placeholder="https://www.youtube.com/watch?v=..."
+                 style="width:100%;">
+          <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 0;">
+            Subtitrările YouTube vor fi activate automat pentru accesibilitate.
+          </p>
+        </div>
+
+<div class="form-group" id="camp-fisier">
+          <label for="fisier" style="font-weight: 600; font-size: 0.9rem;">
+            Fișier <span class="required-mark" aria-hidden="true">*</span>
+          </label>
+          <input type="file"
+                 id="fisier"
+                 name="fisier"
+                 required
+                 aria-required="true"
+                 accept=".pdf,.docx,.xlsx,.pptx,.mp4,.mov"
+                 style="padding: 8px; border: 2px solid var(--field-border); border-radius: 12px; width: 100%; font-size: 0.875rem;">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+          Încarcă materialul
+        </button>
+
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function toggleVideoFields(tip) {
+  const campFisier = document.getElementById('camp-fisier');
+  const campYoutube = document.getElementById('camp-youtube');
+  const inputFisier = document.getElementById('fisier');
+  const inputYoutube = document.getElementById('url_youtube');
+
+  if (tip === 'youtube') {
+    campFisier.style.display = 'none';
+    campYoutube.style.display = 'block';
+    inputFisier.removeAttribute('required');
+    inputFisier.removeAttribute('aria-required');
+    if (inputYoutube) {
+      inputYoutube.setAttribute('required', '');
+      inputYoutube.setAttribute('aria-required', 'true');
+    }
+  } else {
+    campFisier.style.display = 'block';
+    campYoutube.style.display = 'none';
+    inputFisier.setAttribute('required', '');
+    inputFisier.setAttribute('aria-required', 'true');
+    if (inputYoutube) {
+      inputYoutube.removeAttribute('required');
+      inputYoutube.removeAttribute('aria-required');
+    }
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  toggleVideoFields(document.getElementById('tip_fisier').value);
+});
+
+</script>
+
+{% endblock %}

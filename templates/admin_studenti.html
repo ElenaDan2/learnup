@@ -1,0 +1,651 @@
+{% extends "base.html" %}
+{% block title %}Gestionare studenți — LearnUp{% endblock %}
+
+{% block content %}
+
+<nav aria-label="Breadcrumb" style="margin-bottom:20px;">
+  <ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:0.875rem;">
+    <li><a href="{% url 'admin_dashboard' %}" style="color:var(--muted);text-decoration:none;">Panou administrare</a></li>
+    <li aria-hidden="true">›</li>
+    <li style="color:var(--text);font-weight:600;">Studenți</li>
+  </ol>
+</nav>
+
+<!-- Header -->
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap;">
+  <div>
+    <h1 style="margin:0 0 4px;font-size:1.4rem;">Studenți</h1>
+    <p style="margin:0;font-size:0.875rem;color:var(--muted);">{{ user.universitate.nume }}</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{% url 'export_studenti_excel' %}?{{ request.GET.urlencode }}"
+       class="btn" style="display:inline-flex;align-items:center;gap:6px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Export Excel
+    </a>
+    <button onclick="document.getElementById('modal-bulk').style.display='flex'"
+            class="btn" style="display:inline-flex;align-items:center;gap:6px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+      </svg>
+      Acțiuni
+    </button>
+    <button onclick="document.getElementById('modal-adauga-optiuni').style.display='flex'"
+            class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Adaugă studenți
+    </button>
+  </div>
+</div>
+
+<!-- KPI-uri -->
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px;" role="list">
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:var(--primary);">{{ studenti_total }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Total înregistrați</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:#16a34a;">{{ studenti_activi }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Activi</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:#d97706;">{{ studenti_fara_grupa }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Fără grupă</div>
+  </div>
+  <div class="card" role="listitem" style="padding:16px;text-align:center;">
+    <div style="font-size:1.8rem;font-weight:800;color:var(--muted);">{{ page_obj.paginator.count }}</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">Găsiți</div>
+  </div>
+</div>
+
+<!-- Filtre -->
+<div class="card" style="margin-bottom:20px;">
+  <form method="get" action="{% url 'admin_studenti' %}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+    <div style="flex:1;min-width:160px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Caută</label>
+      <input type="text" name="q" value="{{ cautare }}" placeholder="Nume sau email..."
+             style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+    </div>
+    <div style="min-width:130px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Facultate</label>
+      <select id="filtru-facultate" name="facultate" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="">Toate</option>
+        {% for f in facultati %}<option value="{{ f.id }}" data-specializari='[{% for s in specializari %}{% if s.facultate.id == f.id %}{"id":{{ s.id }},"acronim":"{{ s.acronim }}"}{% if not forloop.last %},{% endif %}{% endif %}{% endfor %}]' {% if filtru_facultate == f.id|stringformat:"s" %}selected{% endif %}>{{ f.acronim }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="min-width:130px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Specializare</label>
+      <select id="filtru-specializare" name="specializare" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="">Toate</option>
+        {% for s in specializari %}<option value="{{ s.id }}" data-facultate="{{ s.facultate.id }}" data-grupe='[{% for g in grupe %}{% if g.specializare.id == s.id %}{"id":{{ g.id }},"nume":"{{ g.nume }}"}{% if not forloop.last %},{% endif %}{% endif %}{% endfor %}]' {% if filtru_specializare == s.id|stringformat:"s" %}selected{% endif %}>{{ s.acronim }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="min-width:110px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Grupă</label>
+      <select id="filtru-grupa" name="grupa" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="">Toate</option>
+        {% for g in grupe %}<option value="{{ g.id }}" data-specializare="{{ g.specializare.id }}" {% if filtru_grupa == g.id|stringformat:"s" %}selected{% endif %}>{{ g.nume }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="min-width:130px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Dizabilitate</label>
+      <select name="dizabilitate" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="">Toate</option>
+        <option value="dislexie" {% if filtru_dizabilitate == "dislexie" %}selected{% endif %}>Dislexie</option>
+        <option value="adhd" {% if filtru_dizabilitate == "adhd" %}selected{% endif %}>ADHD</option>
+        <option value="deficiente_vizuale" {% if filtru_dizabilitate == "deficiente_vizuale" %}selected{% endif %}>Deficiențe vizuale</option>
+        <option value="dificultati_cognitive" {% if filtru_dizabilitate == "dificultati_cognitive" %}selected{% endif %}>Dificultăți cognitive</option>
+      </select>
+    </div>
+    <div style="min-width:110px;">
+      <label style="display:block;font-size:0.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;">Status</label>
+      <select name="status" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        <option value="">Toți</option>
+        <option value="activ" {% if filtru_status == "activ" %}selected{% endif %}>Activi</option>
+        <option value="inactiv" {% if filtru_status == "inactiv" %}selected{% endif %}>Inactivi</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-primary" style="padding:8px 14px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Filtrează
+      </button>
+      {% if cautare or filtru_facultate or filtru_specializare or filtru_grupa or filtru_status %}
+      <a href="{% url 'admin_studenti' %}" class="btn" style="padding:8px 14px;">Resetează</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Mesaje -->
+{% if messages %}
+  {% for message in messages %}
+  <div role="alert" style="padding:12px 16px;border-radius:10px;margin-bottom:12px;font-size:0.875rem;
+    {% if message.tags == 'error' %}background:#FEF2F2;border-left:3px solid #dc2626;color:#991B1B;
+    {% elif message.tags == 'warning' %}background:#FFFBEB;border-left:3px solid #d97706;color:#92400e;
+    {% else %}background:#F0FDF4;border-left:3px solid #16a34a;color:#166534;{% endif %}">
+    {{ message }}
+  </div>
+  {% endfor %}
+{% endif %}
+
+<!-- Tabel minimal -->
+<div class="card" style="padding:0;overflow:hidden;">
+  {% if studenti %}
+  <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;font-size:0.875rem;">
+      <caption class="sr-only">Lista studenților</caption>
+      <thead>
+        <tr style="border-bottom:2px solid var(--border);background:var(--bg);">
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Nume</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Email</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Facultate</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Grupă</th>
+          <th scope="col" style="text-align:left;padding:12px 16px;color:var(--muted);font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:0.04em;">Status</th>
+          <th scope="col" style="padding:12px 16px;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for student in studenti %}
+        <tr style="border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;"
+            onmouseover="this.style.background='var(--bg)'"
+            onmouseout="this.style.background=''"
+            onclick="window.location='{% url 'student_detalii' student.id %}'">
+          <td style="padding:12px 16px;">
+            <div style="font-weight:600;font-size:0.9rem;">{{ student.last_name }} {{ student.first_name }}</div>
+            {% if student.initiala_tatalui %}
+            <div style="font-size:0.75rem;color:var(--muted);">{{ student.initiala_tatalui }}.</div>
+            {% endif %}
+          </td>
+          <td style="padding:12px 16px;color:var(--muted);font-size:0.82rem;">{{ student.email }}</td>
+          <td style="padding:12px 16px;font-size:0.82rem;">
+            {% if student.grupa %}{{ student.grupa.specializare.facultate.acronim }}
+            {% else %}<span style="color:var(--muted);">—</span>{% endif %}
+          </td>
+          <td style="padding:12px 16px;">
+            {% if student.grupa %}
+              <span style="background:rgba(124,58,237,0.1);color:#6d28d9;padding:2px 8px;border-radius:6px;font-size:0.78rem;font-weight:600;">{{ student.grupa.nume }}</span>
+            {% else %}
+              <span style="color:#d97706;font-size:0.8rem;font-weight:600;">Nealocată</span>
+            {% endif %}
+          </td>
+          <td style="padding:12px 16px;">
+            {% if student.activ %}
+              <span style="display:inline-flex;align-items:center;gap:4px;background:#F0FDF4;color:#166534;padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:600;">
+                <svg width="7" height="7" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#16a34a"/></svg>Activ
+              </span>
+            {% else %}
+              <span style="display:inline-flex;align-items:center;gap:4px;background:#F8FAFC;color:var(--muted);padding:3px 10px;border-radius:999px;font-size:0.78rem;font-weight:600;border:1px solid var(--border);">
+                <svg width="7" height="7" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="#94a3b8"/></svg>Inactiv
+              </span>
+            {% endif %}
+          </td>
+          <td style="padding:12px 16px;text-align:right;display:flex;align-items:center;gap:8px;justify-content:flex-end;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Paginare -->
+  {% if page_obj.paginator.num_pages > 1 %}
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;">
+    <p style="margin:0;font-size:0.82rem;color:var(--muted);">
+      Pagina {{ page_obj.number }} din {{ page_obj.paginator.num_pages }}
+      &nbsp;·&nbsp; {{ page_obj.paginator.count }} studenți găsiți
+    </p>
+    <div style="display:flex;gap:4px;align-items:center;">
+      {% if page_obj.has_previous %}
+      <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru_facultate %}facultate={{ filtru_facultate }}&{% endif %}{% if filtru_specializare %}specializare={{ filtru_specializare }}&{% endif %}{% if filtru_grupa %}grupa={{ filtru_grupa }}&{% endif %}{% if filtru_status %}status={{ filtru_status }}&{% endif %}page={{ page_obj.previous_page_number }}"
+         class="btn" style="padding:6px 12px;font-size:0.82rem;">
+        ‹ Anterior
+      </a>
+      {% endif %}
+
+      {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;background:var(--primary);color:#fff;font-size:0.82rem;font-weight:700;">{{ num }}</span>
+        {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+          <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru_facultate %}facultate={{ filtru_facultate }}&{% endif %}{% if filtru_specializare %}specializare={{ filtru_specializare }}&{% endif %}{% if filtru_grupa %}grupa={{ filtru_grupa }}&{% endif %}{% if filtru_status %}status={{ filtru_status }}&{% endif %}page={{ num }}"
+             style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;border:1px solid var(--border);font-size:0.82rem;color:var(--text);text-decoration:none;">{{ num }}</a>
+        {% endif %}
+      {% endfor %}
+
+      {% if page_obj.has_next %}
+      <a href="?{% if cautare %}q={{ cautare }}&{% endif %}{% if filtru_facultate %}facultate={{ filtru_facultate }}&{% endif %}{% if filtru_specializare %}specializare={{ filtru_specializare }}&{% endif %}{% if filtru_grupa %}grupa={{ filtru_grupa }}&{% endif %}{% if filtru_status %}status={{ filtru_status }}&{% endif %}page={{ page_obj.next_page_number }}"
+         class="btn" style="padding:6px 12px;font-size:0.82rem;">
+        Următor ›
+      </a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div style="padding:48px;text-align:center;color:var(--muted);">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 12px;display:block;opacity:0.35;" aria-hidden="true">
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+      <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    </svg>
+    <p style="margin:0;font-size:0.9rem;">Niciun student găsit.</p>
+    {% if cautare or filtru_facultate or filtru_specializare or filtru_grupa or filtru_status %}
+    <a href="{% url 'admin_studenti' %}" style="font-size:0.82rem;color:var(--primary);margin-top:8px;display:inline-block;">Resetează filtrele</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- MODAL alegere mod adăugare -->
+<div id="modal-adauga-optiuni" role="dialog" aria-modal="true" aria-labelledby="modal-opt-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:440px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <h2 id="modal-opt-titlu" style="margin:0;font-size:1.1rem;font-weight:700;">Adaugă studenți</h2>
+      <button onclick="document.getElementById('modal-adauga-optiuni').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <button onclick="document.getElementById('modal-adauga-optiuni').style.display='none'; document.getElementById('modal-adauga').style.display='flex';"
+              style="padding:20px 16px;border:2px solid var(--border);border-radius:12px;background:var(--bg);cursor:pointer;text-align:center;transition:border-color .2s;"
+              onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 8px;display:block;color:var(--primary);" aria-hidden="true">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+          <line x1="12" y1="12" x2="12" y2="18" style="display:none"/>
+        </svg>
+        <div style="font-weight:700;font-size:0.9rem;color:var(--text);margin-bottom:4px;">Adaugă manual</div>
+        <div style="font-size:0.78rem;color:var(--muted);">Un student la rând</div>
+      </button>
+      <button onclick="document.getElementById('modal-adauga-optiuni').style.display='none'; document.getElementById('modal-import').style.display='flex';"
+              style="padding:20px 16px;border:2px solid var(--border);border-radius:12px;background:var(--bg);cursor:pointer;text-align:center;transition:border-color .2s;"
+              onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border)'">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 8px;display:block;color:var(--primary);" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <div style="font-weight:700;font-size:0.9rem;color:var(--text);margin-bottom:4px;">Import Excel / CSV</div>
+        <div style="font-size:0.78rem;color:var(--muted);">Mai mulți studenți odată</div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL Adaugă student manual -->
+<div id="modal-adauga" role="dialog" aria-modal="true" aria-labelledby="modal-adauga-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:440px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <h2 id="modal-adauga-titlu" style="margin:0;font-size:1.1rem;font-weight:700;">Adaugă student</h2>
+      <button onclick="document.getElementById('modal-adauga').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p style="margin:0 0 20px;font-size:0.82rem;color:var(--muted);">
+      Email generat automat: <strong>inițiale + număr @{{ domeniu_preview }}</strong>
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="adauga_student">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div>
+          <label for="add-prenume" style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Prenume <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="add-prenume" name="first_name" required oninput="updatePreview()"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+        <div>
+          <label for="add-nume" style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Nume <span style="color:#dc2626;">*</span></label>
+          <input type="text" id="add-nume" name="last_name" required oninput="updatePreview()"
+                 style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+        </div>
+      </div>
+      <div id="email-preview-wrap" style="display:none;margin-bottom:12px;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;">
+        <p style="margin:0;font-size:0.78rem;color:var(--muted);">Email generat (preview):</p>
+        <p id="email-preview" style="margin:4px 0 0;font-size:0.9rem;font-weight:600;color:var(--text);"></p>
+      </div>
+      <div style="margin-bottom:20px;">
+        <label for="add-grupa" style="display:block;font-size:0.78rem;font-weight:600;color:var(--muted);margin-bottom:4px;">Grupă <span style="font-weight:400;">(opțional)</span></label>
+        <select id="add-grupa" name="grupa_id"
+                style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.875rem;background:var(--bg);color:var(--text);">
+          <option value="">Fără grupă deocamdată</option>
+          {% for g in grupe %}
+          <option value="{{ g.id }}">{{ g.specializare.facultate.acronim }} — {{ g.specializare.acronim }} — {{ g.nume }} (An {{ g.an_studiu }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-adauga').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;">Adaugă</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL Import -->
+<div id="modal-import" role="dialog" aria-modal="true" aria-labelledby="modal-import-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:500px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <h2 id="modal-import-titlu" style="margin:0;font-size:1.1rem;font-weight:700;">Import studenți</h2>
+      <button onclick="document.getElementById('modal-import').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:20px;">
+      <p style="margin:0 0 6px;font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Format fișier — 9 coloane</p>
+      <div style="font-family:monospace;font-size:0.78rem;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:8px 12px;margin-bottom:8px;overflow-x:auto;white-space:nowrap;">
+        prenume, nume, initiala_tatalui, data_nasterii, facultate, specializare, grupa, an_inmatriculare, forma_finantare
+      </div>
+      <ul style="margin:0;padding-left:16px;font-size:0.78rem;color:var(--muted);line-height:1.9;">
+        <li>Prima linie (header) este ignorată automat</li>
+        <li>Facultate și specializare = acronimele din sistem</li>
+        <li>Data: <strong>2003-12-05</strong> sau <strong>05.12.2003</strong></li>
+        <li>Forma finanțare: <strong>buget</strong> sau <strong>taxa</strong></li>
+      </ul>
+    </div>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="actiune" value="import_csv">
+      <div style="margin-bottom:20px;">
+        <div style="border:2px dashed var(--border);border-radius:10px;padding:24px;text-align:center;cursor:pointer;"
+             onclick="document.getElementById('fisier-csv').click()"
+             ondragover="event.preventDefault();this.style.borderColor='var(--primary)'"
+             ondragleave="this.style.borderColor='var(--border)'"
+             ondrop="handleDrop(event)">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 8px;display:block;color:var(--muted);" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <p id="fisier-label" style="margin:0;font-size:0.875rem;color:var(--muted);">Trage fișierul aici sau <span style="color:var(--primary);font-weight:600;">selectează</span></p>
+          <input type="file" id="fisier-csv" name="fisier_csv" accept=".csv,.xlsx,.xls" style="display:none;" onchange="updateFisierLabel(this)">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-import').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;">Importă</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL Actiuni bulk -->
+<div id="modal-bulk" role="dialog" aria-modal="true" aria-labelledby="modal-bulk-titlu"
+     style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border-radius:16px;padding:28px;width:520px;max-width:90vw;border:1px solid var(--border);box-shadow:0 16px 40px rgba(0,0,0,.18);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <h2 id="modal-bulk-titlu" style="margin:0;font-size:1.1rem;font-weight:700;">Acțiuni în masă</h2>
+      <button onclick="document.getElementById('modal-bulk').style.display='none'"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);" aria-label="Închide">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <p style="margin:0 0 16px;font-size:0.82rem;color:var(--muted);">
+      Folosit pentru operații la finalul/începutul anului universitar — dezactivare absolvenți, redistribuiri în grupe.
+    </p>
+
+    <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:20px;">
+      <p style="margin:0 0 8px;font-size:0.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;">Format fișier — 3 coloane</p>
+      <div style="font-family:monospace;font-size:0.78rem;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:8px 12px;margin-bottom:10px;overflow-x:auto;white-space:nowrap;">
+        email, actiune, parametru<br>
+        <span style="color:var(--muted);">ed1@apollonia.ro, dezactiveaza,</span><br>
+        <span style="color:var(--muted);">ip2@apollonia.ro, dezactiveaza,</span><br>
+        <span style="color:var(--muted);">ms3@apollonia.ro, schimba_grupa, CIG2A</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div style="padding:10px;background:var(--card);border-radius:8px;border:1px solid var(--border);">
+          <div style="font-size:0.75rem;font-weight:700;color:var(--text);margin-bottom:4px;">dezactiveaza</div>
+          <div style="font-size:0.72rem;color:var(--muted);">Dezactivează contul studentului. Folosit pentru absolvenți la finalul anului.</div>
+        </div>
+        <div style="padding:10px;background:var(--card);border-radius:8px;border:1px solid var(--border);">
+          <div style="font-size:0.75rem;font-weight:700;color:var(--text);margin-bottom:4px;">schimba_grupa</div>
+          <div style="font-size:0.72rem;color:var(--muted);">Mută studentul într-o altă grupă. Parametru = numele grupei (ex: CIG2A).</div>
+        </div>
+      </div>
+    </div>
+
+    <form method="post" action="{% url 'bulk_actiuni_studenti' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div style="margin-bottom:20px;">
+        <div style="border:2px dashed var(--border);border-radius:10px;padding:20px;text-align:center;cursor:pointer;"
+             onclick="document.getElementById('fisier-bulk').click()"
+             ondragover="event.preventDefault();this.style.borderColor='var(--primary)'"
+             ondragleave="this.style.borderColor='var(--border)'"
+             ondrop="handleDropBulk(event)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 8px;display:block;color:var(--muted);" aria-hidden="true">
+            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+          </svg>
+          <p id="fisier-bulk-label" style="margin:0;font-size:0.875rem;color:var(--muted);">
+            Trage fișierul aici sau <span style="color:var(--primary);font-weight:600;">selectează</span>
+          </p>
+          <input type="file" id="fisier-bulk" name="fisier_bulk" accept=".csv,.xlsx,.xls"
+                 style="display:none;" onchange="updateBulkLabel(this)">
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('modal-bulk').style.display='none'"
+                class="btn" style="padding:9px 20px;">Anulează</button>
+        <button type="submit" class="btn btn-primary" style="padding:9px 20px;display:inline-flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+          </svg>
+          Execută acțiunile
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const DOMENIU = "{{ domeniu_preview }}";
+
+function primaLitera(text) {
+  text = text.trim().split('-')[0].split(' ')[0];
+  text = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  text = text.replace(/[^a-zA-Z]/g, '');
+  return text ? text[0].toLowerCase() : '';
+}
+
+function updatePreview() {
+  const prenume = document.getElementById('add-prenume').value;
+  const nume    = document.getElementById('add-nume').value;
+  const wrap    = document.getElementById('email-preview-wrap');
+  const prev    = document.getElementById('email-preview');
+  if (prenume.trim() && nume.trim()) {
+    const initiale = primaLitera(prenume) + primaLitera(nume);
+    prev.textContent = initiale + 'N@' + DOMENIU + '  (N = număr generat automat)';
+    wrap.style.display = 'block';
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+function updateFisierLabel(input) {
+  const label = document.getElementById('fisier-label');
+  if (input.files && input.files[0]) {
+    label.textContent = input.files[0].name;
+    label.style.color = 'var(--text)';
+    label.style.fontWeight = '600';
+  }
+}
+
+function handleDrop(event) {
+  event.preventDefault();
+  event.currentTarget.style.borderColor = 'var(--border)';
+  const file = event.dataTransfer.files[0];
+  if (file) {
+    const input = document.getElementById('fisier-csv');
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    updateFisierLabel(input);
+  }
+}
+
+['modal-adauga-optiuni','modal-adauga','modal-import'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.style.display = 'none';
+  });
+});
+
+function updateBulkLabel(input) {
+  const label = document.getElementById('fisier-bulk-label');
+  if (input.files && input.files[0]) {
+    label.textContent = input.files[0].name;
+    label.style.color = 'var(--text)';
+    label.style.fontWeight = '600';
+  }
+}
+
+function handleDropBulk(event) {
+  event.preventDefault();
+  event.currentTarget.style.borderColor = 'var(--border)';
+  const file = event.dataTransfer.files[0];
+  if (file) {
+    const input = document.getElementById('fisier-bulk');
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    updateBulkLabel(input);
+  }
+}
+
+document.getElementById('modal-bulk').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
+
+let _profilStudentId = null;
+
+function deschideModalProfil(studentId) {
+  _profilStudentId = studentId;
+  fetch('/universitate/student/' + studentId + '/profil-accesibilitate/')
+    .then(r => r.json()).then(d => {
+      document.getElementById('modal-profil-student-nume').textContent = d.nume;
+      document.querySelectorAll('.profil-acc-check').forEach(cb => {
+        cb.checked = d.profil.includes(cb.value);
+      });
+      document.getElementById('modal-profil-note').value = d.note;
+      document.getElementById('modal-profil-accesibilitate').style.display = 'flex';
+    });
+}
+
+function inchideModalProfil() {
+  document.getElementById('modal-profil-accesibilitate').style.display = 'none';
+  _profilStudentId = null;
+}
+
+function salveazaProfilAccesibilitate() {
+  const profil = Array.from(document.querySelectorAll('.profil-acc-check:checked')).map(cb => cb.value);
+  const note = document.getElementById('modal-profil-note').value.trim();
+  fetch('/admin/student/' + _profilStudentId + '/profil-accesibilitate/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+    body: JSON.stringify({ profil_accesibilitate: profil, note_accesibilitate: note })
+  }).then(r => r.json()).then(d => {
+    if (d.ok) inchideModalProfil();
+  });
+}
+
+
+const filtruFacultate = document.getElementById('filtru-facultate');
+const filtruSpecializare = document.getElementById('filtru-specializare');
+const filtruGrupa = document.getElementById('filtru-grupa');
+
+function filtreazaSpecializari() {
+  const facId = filtruFacultate.value;
+  const selSpec = filtruSpecializare.value;
+  Array.from(filtruSpecializare.options).forEach(opt => {
+    if (!opt.value) return;
+    opt.hidden = facId ? opt.dataset.facultate !== facId : false;
+  });
+  if (filtruSpecializare.options[filtruSpecializare.selectedIndex]?.hidden) {
+    filtruSpecializare.value = '';
+  }
+  filtreazaGrupe();
+}
+
+function filtreazaGrupe() {
+  const specId = filtruSpecializare.value;
+  const facId = filtruFacultate.value;
+  Array.from(filtruGrupa.options).forEach(opt => {
+    if (!opt.value) return;
+    const spec = opt.dataset.specializare;
+    if (specId) {
+      opt.hidden = spec !== specId;
+    } else if (facId) {
+      const specOpt = filtruSpecializare.querySelector(`option[value="${spec}"]`);
+      opt.hidden = specOpt ? specOpt.hidden : false;
+    } else {
+      opt.hidden = false;
+    }
+  });
+  if (filtruGrupa.options[filtruGrupa.selectedIndex]?.hidden) {
+    filtruGrupa.value = '';
+  }
+}
+
+filtruFacultate.addEventListener('change', filtreazaSpecializari);
+filtruSpecializare.addEventListener('change', filtreazaGrupe);
+
+// Aplica la incarcare pagina daca sunt filtre active
+filtreazaSpecializari();
+
+
+</script>
+
+<div id="modal-profil-accesibilitate" role="dialog" aria-modal="true"
+     style="display:none; position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,0.4); align-items:center; justify-content:center;">
+  <div style="background:var(--card); border-radius:16px; padding:28px 24px; width:480px; max-width:90vw; border:1px solid var(--border); box-shadow:0 16px 40px rgba(0,0,0,.15);">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+      <h2 style="margin:0; font-size:1.1rem; font-weight:700;">Profil accesibilitate</h2>
+      <button onclick="inchideModalProfil()" style="background:none; border:none; cursor:pointer; font-size:1.2rem; color:var(--muted);">×</button>
+    </div>
+    <p id="modal-profil-student-nume" style="font-size:0.85rem; color:var(--muted); margin:0 0 16px;"></p>
+    <p style="font-size:0.78rem; color:var(--muted); margin:0 0 12px; padding:8px 12px; background:rgba(245,158,11,0.08); border-radius:8px; border-left:3px solid #f59e0b;">
+      Profilul se setează pe baza documentelor oficiale ale studentului (certificat de handicap, adeverință medicală).
+    </p>
+    <fieldset style="border:none; padding:0; margin:0 0 16px;">
+      <legend style="font-size:0.875rem; font-weight:600; display:block; margin-bottom:10px;">Tip de dificultate</legend>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px 12px; border:1px solid var(--border); border-radius:10px;">
+          <input type="checkbox" value="dislexie" class="profil-acc-check" style="margin-top:2px; accent-color:#f59e0b;">
+          <div><strong style="font-size:0.875rem;">Dislexie</strong><p style="margin:2px 0 0; font-size:0.78rem; color:var(--muted);">Întrebări scurte, vocabular simplu, preferă grilă.</p></div>
+        </label>
+        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px 12px; border:1px solid var(--border); border-radius:10px;">
+          <input type="checkbox" value="adhd" class="profil-acc-check" style="margin-top:2px; accent-color:#f59e0b;">
+          <div><strong style="font-size:0.875rem;">ADHD / dificultăți de atenție</strong><p style="margin:2px 0 0; font-size:0.78rem; color:var(--muted);">Teste mai scurte, un tip de întrebare odată.</p></div>
+        </label>
+        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px 12px; border:1px solid var(--border); border-radius:10px;">
+          <input type="checkbox" value="deficiente_vizuale" class="profil-acc-check" style="margin-top:2px; accent-color:#f59e0b;">
+          <div><strong style="font-size:0.875rem;">Deficiențe vizuale</strong><p style="margin:2px 0 0; font-size:0.78rem; color:var(--muted);">Fără referințe la diagrame sau tabele.</p></div>
+        </label>
+        <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px 12px; border:1px solid var(--border); border-radius:10px;">
+          <input type="checkbox" value="dificultati_cognitive" class="profil-acc-check" style="margin-top:2px; accent-color:#f59e0b;">
+          <div><strong style="font-size:0.875rem;">Dificultăți cognitive / învățare lentă</strong><p style="margin:2px 0 0; font-size:0.78rem; color:var(--muted);">Limbaj simplu, termeni tehnici explicați.</p></div>
+        </label>
+      </div>
+    </fieldset>
+    <div style="margin-bottom:20px;">
+      <label style="font-size:0.875rem; font-weight:600; display:block; margin-bottom:6px;">Alte nevoi (opțional)</label>
+      <textarea id="modal-profil-note" rows="3" placeholder="Descrie nevoile specifice ale studentului..."
+                style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; background:var(--bg); color:var(--text); font-size:0.875rem; resize:vertical;"></textarea>
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button onclick="inchideModalProfil()" class="btn" style="padding:8px 18px;">Anulează</button>
+      <button onclick="salveazaProfilAccesibilitate()" class="btn btn-primary" style="padding:8px 18px;">Salvează</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

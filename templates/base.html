@@ -1,0 +1,587 @@
+{% load static %}
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Platforma e-learning{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'styles.css' %}">
+  <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/opendyslexic"> 
+  <link rel="icon" href="{% static 'favicon.svg' %}?v=2" type="image/svg+xml" sizes="any">
+</head>
+<body class="{% if user.is_authenticated %}{% if user.contrast_ridicat %}contrast-ridicat{% endif %} {% if user.font_mare %}font-mare{% endif %} {% if user.reduce_motion %}reduce-motion{% endif %}{% endif %}">
+
+  <!-- Skip link — WCAG 2.4.1 -->
+  <a href="#main-content" class="skip-link">Sari la conținut principal</a>
+
+  <!-- Toast keyboard shortcuts -->
+  <div id="kb-toast"
+       role="status"
+       aria-live="polite"
+       style="position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+              background:var(--text); color:var(--card); padding:10px 20px; border-radius:10px;
+              font-size:0.85rem; font-weight:600; opacity:0; transition:all 0.25s; z-index:9998;
+              pointer-events:none; white-space:nowrap;">
+  </div>
+
+<!-- WCAG 4.1.3 — Status Messages -->
+<div id="aria-status" 
+     role="status" 
+     aria-live="polite" 
+     aria-atomic="true"
+     style="position:absolute; width:1px; height:1px; overflow:hidden; 
+            clip:rect(0,0,0,0); white-space:nowrap;">
+</div>
+
+  <div class="bg-mesh" aria-hidden="true"></div>
+
+  <div class="page">
+    <header>
+      <nav class="container nav" aria-label="Navigație principală">
+        {% if user.is_authenticated %}
+<div class="nav-left">
+  <a class="brand" href="{% url 'home' %}">
+    <img src="{% static 'favicon.svg' %}" alt="" aria-hidden="true" width="32" height="32">
+    <span class="brand-text">LearnUp</span>
+  </a>
+</div>
+<div class="nav-center">
+  {% if user.universitate %}
+  <span style="font-size:0.95rem; font-weight:700; background:linear-gradient(90deg, var(--primary), var(--primary2)); color:#111827; padding:8px 22px; border-radius:999px; white-space:nowrap; max-width:400px; overflow:hidden; text-overflow:ellipsis; display:inline-block;">
+    {{ user.universitate.nume }}
+  </span>
+  {% endif %}
+</div>
+<div class="nav-right">
+ {% if user.is_authenticated %}
+<div style="position:relative; display:inline-flex; align-items:center;">
+  <button id="bell-btn" onclick="toggleNotificari()" 
+    aria-label="Notificări{% if notificari_necitite > 0 %} — {{ notificari_necitite }} necitite{% endif %}"
+    title="Notificări"
+    style="width:36px; height:36px; border-radius:50%; border:1px solid var(--border);
+           background:var(--bg); cursor:pointer; display:inline-flex; align-items:center;
+           justify-content:center; color:var(--text); position:relative; margin-right:8px;">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none">
+      <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0" 
+            stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    {% if notificari_necitite > 0 %}
+    <span id="bell-badge" aria-hidden="true"
+      style="position:absolute; top:-2px; right:-2px; width:18px; height:18px;
+             border-radius:50%; background:#f59e0b; color:#412402; font-size:10px;
+             font-weight:700; display:flex; align-items:center; justify-content:center;
+             border:2px solid var(--bg);">
+      {{ notificari_necitite }}
+    </span>
+    {% endif %}
+  </button>
+
+  <div id="notificari-dropdown" role="region" aria-label="Notificări"
+    style="display:none; position:absolute; top:44px; right:0; width:320px;
+           background:var(--card); border:1px solid var(--border); border-radius:14px;
+           box-shadow:0 8px 24px rgba(0,0,0,0.12); z-index:9999; overflow:hidden;">
+    <div style="padding:12px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+      <span style="font-size:0.875rem; font-weight:700;">Notificări</span>
+      {% if notificari_necitite > 0 %}
+      <button onclick="marcheazaToateCitite()" 
+        style="font-size:0.75rem; color:#854F0B; background:none; border:none; cursor:pointer;">
+        Marchează toate citite
+      </button>
+      {% endif %}
+    </div>
+    <div id="notificari-lista" style="max-height:360px; overflow-y:auto;">
+      {% if notificari_recente %}
+        {% for n in notificari_recente %}
+        <a href="{% if n.link %}{{ n.link }}{% else %}{% url 'dashboard' %}{% endif %}" onclick="marcheazaCitita({{ n.id }})"
+          style="display:block; padding:12px 16px; border-bottom:1px solid var(--border);
+                 text-decoration:none; color:var(--text); transition:background .15s;
+                 {% if not n.citita %}background:rgba(245,158,11,0.06);{% endif %}"
+          onmouseover="this.style.background='var(--bg)'" 
+          onmouseout="this.style.background='{% if not n.citita %}rgba(245,158,11,0.06){% endif %}'">
+          <div style="display:flex; align-items:flex-start; gap:10px;">
+            <div style="width:32px; height:32px; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+              {% if n.tip == 'raspuns_intrebare' %}background:#EAF3DE;
+              {% elif n.tip == 'anunt_nou' %}background:#FAEEDA;
+              {% else %}background:#E6F1FB;{% endif %}">
+              {% if n.tip == 'raspuns_intrebare' %}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#3B6D11" stroke-width="1.5"/><path d="M12 8v4M12 16h.01" stroke="#3B6D11" stroke-width="1.5" stroke-linecap="round"/></svg>
+              {% elif n.tip == 'anunt_nou' %}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 4L6 8H4a1 1 0 00-1 1v6a1 1 0 001 1h2l1.5 4h2L8 16l10 4V4z" stroke="#854F0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              {% else %}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" stroke="#185FA5" stroke-width="1.5"/><path d="M7 8h10M7 12h10M7 16h6" stroke="#185FA5" stroke-width="1.5" stroke-linecap="round"/></svg>
+              {% endif %}
+            </div>
+            <div style="flex:1; min-width:0;">
+              <p style="font-size:0.82rem; font-weight:{% if not n.citita %}700{% else %}500{% endif %}; margin:0 0 2px; color:var(--text);">{{ n.titlu }}</p>
+              <p style="font-size:0.75rem; color:var(--muted); margin:0; line-height:1.4;">{{ n.mesaj|truncatechars:80 }}</p>
+              <p style="font-size:0.7rem; color:var(--muted); margin:4px 0 0;">{{ n.creat_la|timesince }} în urmă</p>
+            </div>
+            {% if not n.citita %}
+            <div aria-hidden="true" style="width:8px; height:8px; border-radius:50%; background:#f59e0b; flex-shrink:0; margin-top:4px;"></div>
+            {% endif %}
+          </div>
+        </a>
+        {% endfor %}
+      {% else %}
+      <p style="text-align:center; padding:24px 16px; font-size:0.85rem; color:var(--muted);">Nicio notificare momentan.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if request.user.role == "student" %}
+<button onclick="toggleScurtaturi()" 
+        aria-label="Scurtături tastatură"
+        style="width:32px; height:32px; border-radius:50%; border:1px solid var(--border);
+               background:var(--bg); cursor:pointer; font-size:0.85rem; font-weight:700;
+               color:var(--muted); display:inline-flex; align-items:center; 
+               justify-content:center; margin-right:8px;">
+  ?
+</button>
+
+<div id="scurtaturi-dropdown"
+     style="display:none; position:absolute; top:48px; right:80px; width:280px;
+            background:var(--card); border:1px solid var(--border); border-radius:14px;
+            box-shadow:0 8px 24px rgba(0,0,0,0.12); z-index:9999; padding:16px;">
+  <p style="font-size:0.8rem; font-weight:700; margin:0 0 12px; color:var(--text);">⌨️ Scurtături tastatură</p>
+  <div style="display:flex; flex-direction:column; gap:8px;">
+    <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+      <span style="color:var(--muted);">Dashboard</span>
+      <kbd style="background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:0.75rem;">Alt+1</kbd>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+      <span style="color:var(--muted);">Cursurile mele</span>
+      <kbd style="background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:0.75rem;">Alt+2</kbd>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+      <span style="color:var(--muted);">Chat</span>
+      <kbd style="background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:0.75rem;">Alt+3</kbd>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+      <span style="color:var(--muted);">Profilul meu</span>
+      <kbd style="background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:0.75rem;">Alt+4</kbd>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+      <span style="color:var(--muted);">Preferințe</span>
+      <kbd style="background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:0.75rem;">Alt+5</kbd>
+    </div>
+    <div style="border-top:1px solid var(--border); margin:4px 0;"></div>
+    <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+      <span style="color:var(--muted);">Pagina anterioară PDF</span>
+      <kbd style="background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:0.75rem;">← / ↑</kbd>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+      <span style="color:var(--muted);">Pagina următoare PDF</span>
+      <kbd style="background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:0.75rem;">→ / ↓</kbd>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+      <span style="color:var(--muted);">Zoom PDF</span>
+      <kbd style="background:var(--bg); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:0.75rem;">+ / -</kbd>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<span class="topbar-user">{{ user.first_name }} {{ user.last_name }}</span>
+</div>
+{% else %}
+<a class="brand" href="{% url 'home' %}">
+  <img src="{% static 'favicon.svg' %}" alt="" aria-hidden="true" width="32" height="32">
+  <span class="brand-text">LearnUp</span>
+</a>
+<div>
+  <a href="{% url 'login' %}" {% if page_name == 'login' %}aria-current="page"{% endif %}>Autentificare</a>
+  <a href="{% url 'register' %}" {% if page_name == 'register' %}aria-current="page"{% endif %}>Înregistrare</a>
+</div>
+{% endif %}
+      </nav>
+    </header>
+    <main>
+      <div class="{% if user.is_authenticated %}page-layout{% else %}container{% endif %}">
+
+        {% if user.is_authenticated %}
+              <nav class="sidebar-wrap" aria-label="Navigație laterală" id="sidebar-wrap">
+                  <div class="sidebar">         
+            {% if user.role == "student" %}
+            <a href="{% url 'dashboard' %}" class="sidebar-item"
+               {% if page_name == 'dashboard' %}aria-current="page"{% endif %}>
+              Overview
+            </a>
+            <a href="{% url 'cursurile_mele' %}" class="sidebar-item"
+               {% if page_name == 'cursurile_mele' or page_name == 'lectie' %}aria-current="page"{% endif %}>
+              Cursurile mele
+              {% if cursuri_count %}
+              <span class="sidebar-badge" aria-label="{{ cursuri_count }} cursuri">{{ cursuri_count }}</span>
+              {% endif %}
+            </a>
+            <a href="{% url 'mesagerie' %}" class="sidebar-item"
+              {% if page_name == 'mesagerie' %}aria-current="page"{% endif %}>
+              Chat
+            </a>
+            {% elif user.role == "professor" %}
+
+            <a href="{% url 'profesor_home' %}" class="sidebar-item"
+              {% if page_name == 'profesor_home' %}aria-current="page"{% endif %}>
+              Acasă
+            </a>
+             <a href="{% url 'profesor_dashboard' %}" class="sidebar-item"
+               {% if page_name == 'profesor_dashboard' %}aria-current="page"{% endif %}>
+              Cursurile mele
+            </a>
+
+          <a href="{% url 'mesagerie' %}" class="sidebar-item"
+            {% if page_name == 'mesagerie' %}aria-current="page"{% endif %}>
+            Chat
+          </a>
+
+            {% elif user.role == "university_admin" %}
+
+            <a href="{% url 'admin_dashboard' %}" class="sidebar-item"
+               {% if page_name == 'admin_dashboard' %}aria-current="page"{% endif %}>
+              Dashboard
+            </a>
+
+            <div class="sidebar-divider"></div>
+
+            <a href="{% url 'admin_studenti' %}" class="sidebar-item"
+               {% if page_name == 'admin_studenti' %}aria-current="page"{% endif %}>
+              Studenți
+            </a>
+
+            <a href="{% url 'admin_profesori' %}" class="sidebar-item"
+               {% if page_name == 'admin_profesori' %}aria-current="page"{% endif %}>
+              Profesori
+            </a>
+
+            <div class="sidebar-divider"></div>
+
+            <a href="{% url 'admin_cursuri' %}" class="sidebar-item"
+               {% if page_name == 'admin_cursuri' %}aria-current="page"{% endif %}>
+              Cursuri
+            </a>
+
+            <div class="sidebar-divider"></div>
+
+            <a href="{% url 'admin_structura' %}" class="sidebar-item"
+               {% if page_name == 'admin_structura' %}aria-current="page"{% endif %}>
+              Structură universitate
+            </a>
+
+            <a href="{% url 'admin_rapoarte' %}" class="sidebar-item"
+               {% if page_name == 'admin_rapoarte' %}aria-current="page"{% endif %}>
+              Rapoarte
+            </a>
+
+            {% endif %}
+
+          {% if user.role == "student" %}
+            <a href="{% url 'profil' %}" class="sidebar-item"
+               {% if page_name == 'profil' %}aria-current="page"{% endif %}>
+              Profilul meu
+            </a>
+            {% endif %}
+
+            {% if user.role == "student" %}
+            <a href="{% url 'preferinte' %}" class="sidebar-item"
+               {% if page_name == 'preferinte' %}aria-current="page"{% endif %}>
+              Preferințe
+            </a>
+            {% endif %}
+
+            <div class="sidebar-divider"></div>
+
+            <div class="sidebar-bottom">
+              <div class="sidebar-user">
+                <div class="sidebar-avatar" aria-hidden="true">
+                  {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+                </div>
+                <span class="sidebar-username">{{ user.first_name }} {{ user.last_name }}</span>
+              </div>
+
+              <div class="sidebar-actions-row">
+                <form method="post" action="{% url 'logout' %}" class="sidebar-logout-form">
+                  {% csrf_token %}
+                  <button type="submit" class="sidebar-item sidebar-logout-btn">Delogare</button>
+                </form>
+
+                <button id="sidebar-toggle"
+                        class="sidebar-toggle-btn"
+                        onclick="toggleSidebar()"
+                        type="button"
+                        aria-label="Ascunde bara laterală"
+                        aria-expanded="true">
+                  ‹
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </nav>
+
+        {% endif %}
+
+        <!-- main-content — ținta skip link -->
+        <div id="main-content"
+             tabindex="-1"
+             class="{% if user.is_authenticated %}main-content{% endif %}">
+          {% block content %}{% endblock %}
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+  const SHORTCUTS = {
+    '1': { url: '{% url "dashboard" %}',      label: 'Dashboard' },
+    '2': { url: '{% url "cursurile_mele" %}', label: 'Cursurile mele' },
+    '3': { url: '{% url "mesagerie" %}',      label: 'Chat' },
+    '4': { url: '{% url "profil" %}',         label: 'Profilul meu' },
+    '5': { url: '{% url "preferinte" %}',     label: 'Preferințe' },
+  };
+
+  document.addEventListener('keydown', function(e) {
+    if (!e.altKey) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    const sc = SHORTCUTS[e.key];
+    if (!sc) return;
+    e.preventDefault();
+
+    const toast = document.getElementById('kb-toast');
+    toast.textContent = '→ ' + sc.label;
+    toast.style.opacity = '1';
+    toast.style.transform = 'translateX(-50%) translateY(0)';
+
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(-50%) translateY(20px)';
+      window.location.href = sc.url;
+    }, 600);
+  });
+  </script>
+
+  <script>
+  // Blob care urmărește mouse-ul
+  (function() {
+    function motionRedus() {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+             document.body.classList.contains('reduce-motion');
+    }
+
+    // Cream blob-ul dedicat
+    const blob = document.createElement('div');
+    blob.style.cssText = `
+      position: fixed;
+      width: 480px;
+      height: 480px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245,158,11,.09) 0%, rgba(251,113,133,.05) 50%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+      transform: translate(-50%, -50%);
+      transition: none;
+      top: 50%;
+      left: 50%;
+      filter: blur(60px);
+    `;
+    document.body.appendChild(blob);
+
+    let mouseX = window.innerWidth / 2;
+    let mouseY = window.innerHeight / 2;
+    let currentX = mouseX;
+    let currentY = mouseY;
+
+    document.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    });
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    function animate() {
+      if (motionRedus()) {
+        blob.style.display = 'none';
+      } else {
+        blob.style.display = 'block';
+        currentX = lerp(currentX, mouseX, 0.08);
+        currentY = lerp(currentY, mouseY, 0.08);
+        blob.style.left = currentX + 'px';
+        blob.style.top = currentY + 'px';
+      }
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  })();
+  </script>
+<script>
+function aplicaSidebarState(inchis) {
+  const btn = document.getElementById('sidebar-toggle');
+
+  if (inchis) {
+    document.body.classList.add('sidebar-inchis');
+  } else {
+    document.body.classList.remove('sidebar-inchis');
+  }
+
+  if (btn) {
+    btn.textContent = inchis ? '›' : '‹';
+    btn.setAttribute('aria-label', inchis ? 'Arată bara laterală' : 'Ascunde bara laterală');
+    btn.setAttribute('aria-expanded', inchis ? 'false' : 'true');
+  }
+}
+
+function toggleSidebar() {
+  const inchis = !document.body.classList.contains('sidebar-inchis');
+  aplicaSidebarState(inchis);
+  localStorage.setItem('sidebar-inchis', inchis ? '1' : '0');
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  aplicaSidebarState(localStorage.getItem('sidebar-inchis') === '1');
+});
+</script>
+
+<script>
+let _intrebareLectieId = null;
+let _intrebareLectieTitlu = null;
+
+function deschideIntrebare(lectieId, lectieTitlu) {
+  _intrebareLectieId = lectieId || window._currentLectieId || null;
+  _intrebareLectieTitlu = lectieTitlu || window._currentLectieTitlu || null;
+  const ctx = document.getElementById('intrebare-context-lectie');
+  ctx.textContent = _intrebareLectieTitlu ? 'Lecția: ' + _intrebareLectieTitlu : '';
+  document.getElementById('intrebare-textarea').value = '';
+  document.getElementById('intrebare-eroare').style.display = 'none';
+  const modal = document.getElementById('modal-intrebare');
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('intrebare-textarea').focus(), 50);
+}
+
+function inchideIntrebare() {
+  document.getElementById('modal-intrebare').style.display = 'none';
+}
+
+function trimiteIntrebare() {
+  const text = document.getElementById('intrebare-textarea').value.trim();
+  const err = document.getElementById('intrebare-eroare');
+  if (!text) { err.textContent = 'Scrie o întrebare înainte să trimiți.'; err.style.display = 'block'; return; }
+  if (!_intrebareLectieId) { err.textContent = 'Nu s-a putut identifica lecția curentă.'; err.style.display = 'block'; return; }
+  err.style.display = 'none';
+  const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value || window._csrf || '';
+  fetch('/intrebare/adauga/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+    body: JSON.stringify({lectie_id: _intrebareLectieId, text: text})
+  }).then(r => r.json()).then(d => {
+    if (d.ok) {
+      inchideIntrebare();
+      if (window._reincarcaIntrebari) window._reincarcaIntrebari();
+    } else {
+      err.textContent = 'Eroare la trimitere. Încearcă din nou.'; err.style.display = 'block';
+    }
+  }).catch(() => { err.textContent = 'Eroare de conexiune.'; err.style.display = 'block'; });
+}
+
+const modalIntrebareGlobal = document.getElementById('modal-intrebare');
+if (modalIntrebareGlobal) {
+  modalIntrebareGlobal.addEventListener('click', function(e) {
+    if (e.target === this) inchideIntrebare();
+  });
+}
+
+document.addEventListener('keydown', e => {
+  const modal = document.getElementById('modal-intrebare');
+  if (modal && e.key === 'Escape' && modal.style.display === 'flex') inchideIntrebare();
+});
+</script>
+
+<script>
+function toggleNotificari() {
+  const dd = document.getElementById('notificari-dropdown');
+  if (!dd) return;
+  dd.style.display = dd.style.display === 'none' ? 'block' : 'none';
+}
+
+document.addEventListener('click', e => {
+  const btn = document.getElementById('bell-btn');
+  const dd = document.getElementById('notificari-dropdown');
+  if (!dd || !btn) return;
+  if (!btn.contains(e.target) && !dd.contains(e.target)) dd.style.display = 'none';
+});
+
+function marcheazaCitita(id) {
+  fetch('/notificare/' + id + '/citita/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '' }
+  });
+  const badge = document.getElementById('bell-badge');
+  if (badge) {
+    const count = parseInt(badge.textContent) - 1;
+    if (count <= 0) badge.style.display = 'none';
+    else badge.textContent = count;
+  }
+}
+
+function marcheazaToateCitite() {
+  fetch('/notificari/citite/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '' }
+  }).then(() => {
+    const badge = document.getElementById('bell-badge');
+    if (badge) badge.style.display = 'none';
+    document.querySelectorAll('#notificari-lista a').forEach(a => {
+      a.style.background = '';
+      const dot = a.querySelector('[style*="border-radius:50%"]');
+      if (dot) dot.style.display = 'none';
+    });
+    toggleNotificari();
+  });
+}
+</script>
+
+<!-- Filtre SVG daltonism -->
+<svg style="position:absolute; width:0; height:0;" aria-hidden="true">
+  <defs>
+    <filter id="filter-deuteranopie">
+      <feColorMatrix type="matrix" values="0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0"/>
+    </filter>
+    <filter id="filter-protanopie">
+      <feColorMatrix type="matrix" values="0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0"/>
+    </filter>
+    <filter id="filter-tritanopie">
+      <feColorMatrix type="matrix" values="0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0"/>
+    </filter>
+  </defs>
+</svg>
+
+<script>
+{% if request.user.is_authenticated %}
+  {% if request.user.mod_daltonism %}
+  document.documentElement.style.filter = 'url(#filter-{{ request.user.mod_daltonism }})';
+  {% endif %}
+  {% if request.user.font_opendyslexic %}
+  const s = document.createElement('style');
+  s.id = 'od-style';
+  s.textContent = "body, body *:not(canvas) { font-family: 'OpenDyslexic', sans-serif !important; }";
+  document.head.appendChild(s);
+  {% endif %}
+{% endif %}
+</script>
+
+<script>
+function toggleScurtaturi() {
+  const dd = document.getElementById('scurtaturi-dropdown');
+  dd.style.display = dd.style.display === 'none' ? 'block' : 'none';
+}
+document.addEventListener('click', e => {
+  const dd = document.getElementById('scurtaturi-dropdown');
+  if (dd && !e.target.closest('#scurtaturi-dropdown') && !e.target.closest('[onclick="toggleScurtaturi()"]')) {
+    dd.style.display = 'none';
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Acasă — LearnUp{% endblock %}
+
+{% block content %}
+
+<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; flex-wrap:wrap; gap:8px;">
+  <div>
+    <h1 style="font-size:1.4rem; font-weight:700; margin:0 0 4px;">Bună, {{ user.first_name }}!</h1>
+    <p style="color:var(--muted); font-size:0.875rem; margin:0;">{{ user.universitate.nume }} · <span id="data-azi"></span></p>
+  </div>
+  <span style="background:rgba(245,158,11,0.12); color:#854F0B; border-radius:999px; padding:4px 14px; font-size:0.82rem; font-weight:600;">{{ cursuri|length }} curs{% if cursuri|length != 1 %}uri{% endif %} active</span>
+</div>
+
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:12px; margin-bottom:20px;">
+  <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+    <div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Studenți totali</div>
+    <div style="font-size:1.6rem; font-weight:700;">{{ total_studenti }}</div>
+  </div>
+  <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+    <div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Progres mediu</div>
+    <div style="font-size:1.6rem; font-weight:700;">{{ progres_mediu_global }}%</div>
+    <div style="background:var(--border); border-radius:999px; height:4px; margin-top:6px;">
+      <div style="background:#f59e0b; height:4px; border-radius:999px; width:{{ progres_mediu_global }}%;"></div>
+    </div>
+  </div>
+  <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+    <div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Întrebări noi</div>
+    <div style="font-size:1.6rem; font-weight:700; color:{% if intrebari_noi_total > 0 %}#dc2626{% else %}var(--text){% endif %};">{{ intrebari_noi_total }}</div>
+  </div>
+  <div style="background:var(--bg); border-radius:10px; padding:14px 16px;">
+    <div style="font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Predări de evaluat</div>
+    <div style="font-size:1.6rem; font-weight:700;">{{ predari_count }}</div>
+  </div>
+</div>
+
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px;">
+
+  <div class="card" style="padding:18px 20px;">
+    <h2 style="font-size:0.9rem; font-weight:700; margin:0 0 14px;">Cursurile mele</h2>
+    {% for curs in cursuri %}
+    <div style="display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:{% if not forloop.last %}1px solid var(--border){% else %}none{% endif %};">
+      <div style="width:36px; height:36px; border-radius:8px; background:rgba(245,158,11,0.12); display:flex; align-items:center; justify-content:center; flex-shrink:0;" aria-hidden="true">📖</div>
+      <div style="flex:1; min-width:0;">
+        <a href="{% url 'profesor_curs_detail' curs.id %}" style="font-size:0.875rem; font-weight:600; color:var(--text); text-decoration:none;">{{ curs.titlu }}</a>
+        <div style="font-size:0.75rem; color:var(--muted);">{{ curs.cod_curs }} · Anul {{ curs.an_studiu }} · {{ curs.nr_studenti }} studenți</div>
+        <div style="background:var(--border); border-radius:999px; height:4px; margin-top:5px;">
+          <div style="background:#f59e0b; height:4px; border-radius:999px; width:{{ curs.progres_mediu }}%;"></div>
+        </div>
+      </div>
+      {% if curs.intrebari_noi_count %}
+      <span style="background:#FEE2E2; color:#dc2626; border-radius:999px; font-size:0.7rem; font-weight:700; padding:2px 8px; flex-shrink:0;">{{ curs.intrebari_noi_count }} noi</span>
+      {% else %}
+      <span style="background:rgba(22,163,74,0.1); color:#16a34a; border-radius:999px; font-size:0.7rem; font-weight:700; padding:2px 8px; flex-shrink:0;">✓</span>
+      {% endif %}
+    </div>
+    {% empty %}
+    <p style="color:var(--muted); font-size:0.875rem;">Niciun curs atribuit.</p>
+    {% endfor %}
+    <a href="{% url 'profesor_dashboard' %}" style="display:block; text-align:center; margin-top:14px; font-size:0.82rem; color:var(--primary); text-decoration:none; font-weight:600;">Gestionează cursurile →</a>
+  </div>
+
+  <div class="card" style="padding:18px 20px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+      <h2 style="font-size:0.9rem; font-weight:700; margin:0;">Întrebări nerezolvate</h2>
+      {% if intrebari_noi_total %}<span style="background:#FEE2E2; color:#dc2626; border-radius:999px; font-size:0.75rem; font-weight:700; padding:2px 10px;">{{ intrebari_noi_total }}</span>{% endif %}
+    </div>
+    {% for intrebare in intrebari_recente %}
+    <div style="display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:{% if not forloop.last %}1px solid var(--border){% else %}none{% endif %};">
+      <div style="width:30px; height:30px; border-radius:50%; background:#FAEEDA; display:flex; align-items:center; justify-content:center; font-size:0.72rem; font-weight:700; color:#854F0B; flex-shrink:0;">{{ intrebare.student.first_name|first|upper }}{{ intrebare.student.last_name|first|upper }}</div>
+      <div style="flex:1; min-width:0;">
+        <p style="font-size:0.82rem; margin:0 0 2px; color:var(--text);">{{ intrebare.text|truncatechars:60 }}</p>
+        <p style="font-size:0.72rem; color:var(--muted); margin:0;">{{ intrebare.student.get_full_name }} · <a href="{% url 'profesor_curs_detail' intrebare.lectie.curs.id %}#intrebari" target="_blank" style="color:var(--primary); text-decoration:none;">{{ intrebare.lectie.titlu }}</a></p>
+      </div>
+      <a href="{% url 'profesor_curs_detail' intrebare.lectie.curs.id %}#intrebari" style="font-size:0.72rem; padding:3px 10px; border-radius:6px; border:1px solid var(--border); color:var(--muted); text-decoration:none; flex-shrink:0;">Răspunde</a>
+    </div>
+    {% empty %}
+    <p style="color:var(--muted); font-size:0.875rem; text-align:center; padding:20px 0;">Nicio întrebare nerezolvată.</p>
+    {% endfor %}
+  </div>
+
+</div>
+
+{% if predari_recente %}
+<div class="card" style="padding:18px 20px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
+    <h2 style="font-size:0.9rem; font-weight:700; margin:0;">Predări recente de evaluat</h2>
+    <span style="background:rgba(245,158,11,0.12); color:#854F0B; border-radius:999px; font-size:0.75rem; font-weight:700; padding:2px 10px;">{{ predari_count }} total</span>
+  </div>
+  {% for submisie in predari_recente %}
+  <div style="display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:{% if not forloop.last %}1px solid var(--border){% else %}none{% endif %};">
+    <div style="width:30px; height:30px; border-radius:50%; background:#E1F5EE; display:flex; align-items:center; justify-content:center; font-size:0.72rem; font-weight:700; color:#0F6E56; flex-shrink:0;">{{ submisie.student.first_name|first|upper }}{{ submisie.student.last_name|first|upper }}</div>
+    <div style="flex:1; min-width:0;">
+      <p style="font-size:0.82rem; font-weight:600; margin:0 0 2px; color:var(--text);">{{ submisie.student.get_full_name }} — {{ submisie.assignment.titlu }}</p>
+      <p style="font-size:0.72rem; color:var(--muted); margin:0;">{{ submisie.assignment.curs.titlu }} · {{ submisie.trimis_la|timesince }} în urmă</p>
+    </div>
+    <a href="{% url 'profesor_curs_detail' submisie.assignment.curs.id %}#assignments" style="font-size:0.72rem; padding:4px 12px; border-radius:6px; border:1px solid var(--border); color:var(--text); text-decoration:none; flex-shrink:0;">Evaluează</a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<script>
+document.getElementById('data-azi').textContent = new Date().toLocaleDateString('ro-RO', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+</script>
+
+{% endblock %}

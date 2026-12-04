@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Înregistrare — LearnUp{% endblock %}
+
+{% block content %}
+<section class="auth-page">
+  <div class="auth-card">
+    <div class="auth-header">
+      <p class="auth-eyebrow">Activare cont student</p>
+      <h1>Înregistrare</h1>
+      <p class="auth-text">
+        Introdu emailul instituțional primit de la universitate, codul universității și setează-ți parola.
+      </p>
+    </div>
+
+    <form method="post" class="auth-form" novalidate id="register-form">
+      {% csrf_token %}
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="status-message {% if message.tags == 'error' %}status-error{% else %}status-success{% endif %}" role="alert">
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      <div class="form-group" id="group-email">
+        <label for="email">Email instituțional</label>
+        <input type="email" id="email" name="email" autocomplete="email" required
+               aria-describedby="email-help email-error">
+        <p id="email-help" class="form-help">Emailul primit de la universitate (ex: ion.popescu@udjg.ro).</p>
+        <p id="email-error" class="error-text" role="alert" hidden></p>
+      </div>
+
+      <div class="form-group" id="group-cod">
+        <label for="cod_universitate">Cod universitate</label>
+        <input type="text" id="cod_universitate" name="cod_universitate" required
+               aria-describedby="cod-help cod-error" style="text-transform: uppercase;">
+        <p id="cod-help" class="form-help">Codul primit de la universitatea ta (ex: AQM60P07).</p>
+        <p id="cod-error" class="error-text" role="alert" hidden></p>
+      </div>
+
+      <div class="form-group" id="group-password1">
+        <label for="password1">Parolă nouă</label>
+        <input type="password" id="password1" name="password1" autocomplete="new-password" required
+               aria-describedby="password1-help password1-error">
+        <p id="password1-help" class="form-help">Minimum 8 caractere.</p>
+        <p id="password1-error" class="error-text" role="alert" hidden></p>
+      </div>
+
+      <div class="form-group" id="group-password2">
+        <label for="password2">Confirmă parola</label>
+        <input type="password" id="password2" name="password2" autocomplete="new-password" required
+               aria-describedby="password2-error">
+        <p id="password2-error" class="error-text" role="alert" hidden></p>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="auth-btn-primary">Activează contul</button>
+        <a href="{% url 'login' %}" class="auth-btn-secondary">Am deja cont</a>
+      </div>
+    </form>
+  </div>
+</section>
+
+<script>
+(function () {
+  const form = document.getElementById("register-form");
+
+  const emailInput = document.getElementById("email");
+  const emailGroup = document.getElementById("group-email");
+  const emailError = document.getElementById("email-error");
+
+  const codInput = document.getElementById("cod_universitate");
+  const codGroup = document.getElementById("group-cod");
+  const codError = document.getElementById("cod-error");
+
+  const password1Input = document.getElementById("password1");
+  const password1Group = document.getElementById("group-password1");
+  const password1Error = document.getElementById("password1-error");
+
+  const password2Input = document.getElementById("password2");
+  const password2Group = document.getElementById("group-password2");
+  const password2Error = document.getElementById("password2-error");
+
+  function showError(group, input, errorEl, message) {
+    group.classList.add("has-error");
+    input.setAttribute("aria-invalid", "true");
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+  }
+
+  function clearError(group, input, errorEl) {
+    group.classList.remove("has-error");
+    input.removeAttribute("aria-invalid");
+    errorEl.textContent = "";
+    errorEl.hidden = true;
+  }
+
+  function validateEmail() {
+    const value = emailInput.value.trim();
+    if (!value) { showError(emailGroup, emailInput, emailError, "Introdu adresa de e-mail."); return false; }
+    if (emailInput.validity.typeMismatch) { showError(emailGroup, emailInput, emailError, "Introdu o adresă de e-mail validă."); return false; }
+    clearError(emailGroup, emailInput, emailError);
+    return true;
+  }
+
+  function validateCod() {
+    const value = codInput.value.trim();
+    if (!value) { showError(codGroup, codInput, codError, "Introdu codul universității."); return false; }
+    if (value.length !== 8) { showError(codGroup, codInput, codError, "Codul trebuie să aibă 8 caractere."); return false; }
+    clearError(codGroup, codInput, codError);
+    return true;
+  }
+
+  function validatePassword1() {
+    const value = password1Input.value;
+    if (!value) { showError(password1Group, password1Input, password1Error, "Introdu o parolă."); return false; }
+    if (value.length < 8) { showError(password1Group, password1Input, password1Error, "Parola trebuie să aibă cel puțin 8 caractere."); return false; }
+    clearError(password1Group, password1Input, password1Error);
+    return true;
+  }
+
+  function validatePassword2() {
+    const value = password2Input.value;
+    if (!value) { showError(password2Group, password2Input, password2Error, "Confirmă parola."); return false; }
+    if (value !== password1Input.value) { showError(password2Group, password2Input, password2Error, "Parolele nu coincid."); return false; }
+    clearError(password2Group, password2Input, password2Error);
+    return true;
+  }
+
+  emailInput.addEventListener("blur", validateEmail);
+  codInput.addEventListener("blur", validateCod);
+  password1Input.addEventListener("blur", validatePassword1);
+  password2Input.addEventListener("blur", validatePassword2);
+
+  codInput.addEventListener("input", function() {
+    this.value = this.value.toUpperCase();
+    if (codInput.hasAttribute("aria-invalid")) validateCod();
+  });
+
+  form.addEventListener("submit", function(event) {
+    const emailOk = validateEmail();
+    const codOk = validateCod();
+    const password1Ok = validatePassword1();
+    const password2Ok = validatePassword2();
+
+    if (!emailOk || !codOk || !password1Ok || !password2Ok) {
+      event.preventDefault();
+      if (!emailOk) emailInput.focus();
+      else if (!codOk) codInput.focus();
+      else if (!password1Ok) password1Input.focus();
+      else password2Input.focus();
+    }
+  });
+})();
+</script>
+{% endblock %}

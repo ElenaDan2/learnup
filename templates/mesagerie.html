@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Chat — LearnUp{% endblock %}
+
+{% block content %}
+<div style="display:grid;grid-template-columns:300px 1fr;gap:20px;height:calc(100vh - 140px);">
+
+  <!-- Sidebar -->
+  <div style="display:flex;flex-direction:column;gap:12px;min-height:0;">
+    <div class="card" style="padding:14px 16px;">
+      <p style="font-size:0.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;">Chat</p>
+      <div style="position:relative;">
+        <label for="cautare-input" class="sr-only">Caută utilizator după nume sau email</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="cautare-input"
+                 placeholder="Nume sau email..."
+                 autocomplete="off"
+                 oninput="handleCautare(this.value)"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();handleCautare(this.value);}"
+                 aria-label="Caută utilizator după nume sau email"
+                 aria-autocomplete="list"
+                 aria-controls="sugestii-dropdown"
+                 aria-expanded="false"
+                 style="flex:1;padding:7px 12px;border:1px solid var(--border);border-radius:8px;
+                        font-size:0.82rem;background:var(--bg);color:var(--text);font-family:inherit;
+                        transition:border-color .2s;"
+                 onfocus="this.style.borderColor='var(--primary)';this.setAttribute('aria-expanded','true')"
+                 onblur="setTimeout(()=>{this.style.borderColor='var(--border)';this.setAttribute('aria-expanded','false')},200)">
+          <button onclick="handleCautare(document.getElementById('cautare-input').value)"
+                  class="btn btn-primary"
+                  style="padding:7px 12px;font-size:0.82rem;white-space:nowrap;"
+                  aria-label="Caută utilizator">
+            Caută
+          </button>
+        </div>
+        <div id="sugestii-dropdown"
+             role="listbox"
+             aria-label="Rezultate căutare utilizatori"
+             style="display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;
+                    background:var(--card);border:1px solid var(--border);border-radius:10px;
+                    box-shadow:0 8px 24px rgba(0,0,0,0.1);z-index:1000;overflow:hidden;">
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;flex:1;overflow-y:auto;" role="navigation" aria-label="Conversații recente">
+      <div style="padding:8px 14px;border-bottom:1px solid var(--border);font-size:0.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">
+        Conversații recente
+      </div>
+      {% if conversatii %}
+      <ul style="list-style:none;padding:0;margin:0;" role="list">
+        {% for item in conversatii %}
+        <li role="listitem">
+          <a href="{% url 'conversatie' item.other.id %}"
+             style="display:flex;align-items:center;gap:10px;padding:12px 14px;text-decoration:none;
+                    border-bottom:1px solid var(--border);
+                    transition:background .15s;"
+             aria-label="{{ item.other.last_name }} {{ item.other.first_name }}, {{ item.other.get_role_display }}{% if item.necitite %}, {{ item.necitite }} mesaje necitite{% endif %}"
+             onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background=''">
+            <div style="position:relative;flex-shrink:0;">
+              <div style="width:36px;height:36px;border-radius:50%;
+                          background:{% if item.other.role == 'professor' %}rgba(8,145,178,0.12){% else %}rgba(124,58,237,0.12){% endif %};
+                          display:flex;align-items:center;justify-content:center;"
+                   aria-hidden="true">
+                <span style="font-size:0.82rem;font-weight:700;
+                             color:{% if item.other.role == 'professor' %}#0e7490{% else %}#6d28d9{% endif %};">
+                  {{ item.other.first_name|first }}{{ item.other.last_name|first }}
+                </span>
+              </div>
+              {% if item.necitite %}
+              <span aria-hidden="true"
+                    style="position:absolute;top:-3px;right:-3px;width:15px;height:15px;border-radius:50%;
+                           background:#dc2626;color:#fff;font-size:0.58rem;font-weight:700;
+                           display:flex;align-items:center;justify-content:center;border:2px solid var(--card);">
+                {{ item.necitite }}
+              </span>
+              {% endif %}
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:0.82rem;font-weight:{% if item.necitite %}700{% else %}600{% endif %};color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                {{ item.other.last_name }} {{ item.other.first_name }}
+              </div>
+              <div style="font-size:0.72rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">
+                {% if item.ultimul_mesaj %}
+                  {% if item.ultimul_mesaj.expeditor == request.user %}<span style="color:var(--primary);font-weight:600;">Tu:</span> {% endif %}
+                  {{ item.ultimul_mesaj.text|truncatechars:32 }}
+                {% else %}
+                  <span style="font-style:italic;">Conversație nouă</span>
+                {% endif %}
+              </div>
+            </div>
+            {% if item.ultimul_mesaj %}
+            <div style="font-size:0.68rem;color:var(--muted);flex-shrink:0;" aria-hidden="true">
+              {{ item.ultimul_mesaj.trimis_la|date:"H:i" }}
+            </div>
+            {% endif %}
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div style="padding:32px 16px;text-align:center;color:var(--muted);">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.3;margin:0 auto 10px;display:block;" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <p style="margin:0;font-size:0.82rem;font-weight:600;">Nicio conversație</p>
+        <p style="margin:4px 0 0;font-size:0.75rem;">Caută un utilizator pentru a începe.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Zona centrala -->
+  <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);text-align:center;padding:48px;"
+       role="main" aria-label="Selectează o conversație">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"
+         style="opacity:0.2;margin-bottom:16px;" aria-hidden="true">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+    <p style="margin:0 0 6px;font-size:1rem;font-weight:700;color:var(--text);">Selectează o conversație</p>
+    <p style="margin:0;font-size:0.82rem;line-height:1.6;">sau caută un utilizator după nume<br>pentru a trimite un mesaj nou</p>
+  </div>
+
+</div>
+
+<style>
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+
+<script>
+let _timer = null;
+
+window.handleCautare = function(val) {
+  clearTimeout(_timer);
+  const q = val.trim();
+  const dropdown = document.getElementById('sugestii-dropdown');
+  const input = document.getElementById('cautare-input');
+  if (!dropdown) return;
+  if (q.length < 2) {
+    dropdown.style.display = 'none';
+    dropdown.innerHTML = '';
+    if (input) input.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  _timer = setTimeout(() => cautaUtilizatori(q), 250);
+}
+
+window.cautaUtilizatori = function(q) {
+  const dropdown = document.getElementById('sugestii-dropdown');
+  const input = document.getElementById('cautare-input');
+  fetch('/mesagerie/cautare/?q=' + encodeURIComponent(q))
+    .then(r => r.json())
+    .then(data => {
+      dropdown.innerHTML = '';
+      if (data.rezultate.length === 0) {
+        dropdown.innerHTML = '<div role="option" style="padding:12px 14px;font-size:0.82rem;color:var(--muted);">Niciun rezultat</div>';
+        dropdown.style.display = 'block';
+        if (input) input.setAttribute('aria-expanded', 'true');
+        return;
+      }
+      data.rezultate.forEach((u, idx) => {
+        const culoareBg = u.culoare === 'profesor' ? 'rgba(8,145,178,0.12)' : 'rgba(124,58,237,0.12)';
+        const culoareText = u.culoare === 'profesor' ? '#0e7490' : '#6d28d9';
+        const item = document.createElement('a');
+        item.href = '/mesagerie/' + u.id + '/';
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-label', u.nume + ', ' + u.rol + ', ' + u.email);
+        item.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 14px;text-decoration:none;border-bottom:1px solid var(--border);';
+        item.onmouseover = () => item.style.background = 'var(--bg)';
+        item.onmouseout = () => item.style.background = '';
+        item.innerHTML = `
+          <div style="width:32px;height:32px;border-radius:50%;background:${culoareBg};
+                      display:flex;align-items:center;justify-content:center;flex-shrink:0;" aria-hidden="true">
+            <span style="font-size:0.75rem;font-weight:700;color:${culoareText};">${u.initiale}</span>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:0.82rem;font-weight:600;color:var(--text);">${u.nume}</div>
+            <div style="font-size:0.72rem;color:var(--muted);">${u.rol} · ${u.email}</div>
+          </div>`;
+        dropdown.appendChild(item);
+      });
+      dropdown.style.display = 'block';
+      if (input) input.setAttribute('aria-expanded', 'true');
+    });
+}
+
+document.addEventListener('click', function(e) {
+  const dropdown = document.getElementById('sugestii-dropdown');
+  const input = document.getElementById('cautare-input');
+  if (dropdown && input && !input.contains(e.target) && !dropdown.contains(e.target)) {
+    dropdown.style.display = 'none';
+    input.setAttribute('aria-expanded', 'false');
+  }
+});
+</script>
+
+{% endblock %}
